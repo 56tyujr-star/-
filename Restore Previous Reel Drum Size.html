@@ -1,0 +1,3091 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Grand Chose — ماكينة الألعاب ثلاثية الأبعاد 3D</title>
+  <!-- مكتبة Tailwind CSS للتنسيق المتجاوب -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- خط Cairo العربي الأنيق -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- مكتبة Three.js للرسومات ثلاثية الأبعاد -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- طبقة Three.js TSL للظلال والإضاءة التفاعلية -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.tsl.js" integrity="sha512-oXlVii4rcRKw5MbHa2NTh3Sd4CgyBNkROmG8izPxpt5CNy39SIvdjxSjoGUX+RvY/VMoaUFE2aW6SRu5I2ZEQw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <!-- مكتبات Firebase للإصدار المتوافق -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(29, 78, 216, 0.22) 0%, rgba(9, 17, 38, 0.85) 48%, #02050c 100%);
+      color: #fff6dc;
+      font-family: 'Cairo', sans-serif;
+      overflow: hidden;
+    }
+
+    .bg-sparkles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(2px 2px at 12% 16%, rgba(255, 255, 255, 0.9), transparent),
+        radial-gradient(2.5px 2.5px at 28% 32%, rgba(186, 230, 253, 0.8), transparent),
+        radial-gradient(1.8px 1.8px at 46% 12%, rgba(254, 249, 195, 0.85), transparent),
+        radial-gradient(2.2px 2.2px at 68% 24%, rgba(255, 255, 255, 0.9), transparent),
+        radial-gradient(2.6px 2.6px at 85% 15%, rgba(224, 242, 254, 0.85), transparent),
+        radial-gradient(1.5px 1.5px at 74% 44%, rgba(255, 255, 255, 0.7), transparent),
+        radial-gradient(2px 2px at 19% 52%, rgba(224, 242, 254, 0.75), transparent);
+    }
+
+    .hud-pill {
+      background: linear-gradient(180deg, rgba(44, 24, 10, 0.88) 0%, rgba(16, 9, 5, 0.94) 100%);
+      border: 1.5px solid #f5be3b;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 240, 170, 0.4);
+      backdrop-filter: blur(4px);
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 28%, #ffe58f 0%, #eab02d 55%, #8a4b06 100%);
+      border: 1.5px solid #fff2b2;
+      color: #211102;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.65), 0 0 10px rgba(255, 195, 50, 0.3);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .icon-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    #stage-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 80% 42% at 50% 22%, rgba(30, 58, 138, 0.25) 0%, rgba(4, 9, 22, 0.78) 65%, #02040a 100%);
+    }
+
+    #stage-container:active {
+      cursor: grabbing;
+    }
+
+    #three-canvas {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .bottom-dock {
+      background: linear-gradient(180deg, rgba(46, 24, 9, 0.9) 0%, rgba(18, 9, 4, 0.95) 100%);
+      border: 1.5px solid #f4bc38;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255, 240, 170, 0.4);
+      backdrop-filter: blur(5px);
+    }
+
+    .control-box {
+      background: linear-gradient(180deg, rgba(27, 17, 9, 0.92) 0%, rgba(13, 8, 5, 0.96) 100%);
+      border: 1px solid rgba(255, 196, 62, 0.6);
+      box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    .spin-purple-btn {
+      background: linear-gradient(180deg, #c084fc 0%, #7e22ce 45%, #4c1d95 100%);
+      border: 1.5px solid #facc15;
+      box-shadow: 0 0 16px rgba(168, 85, 247, 0.55), 0 3px 0 #3b0764;
+      color: #fef08a;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .spin-purple-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .spin-purple-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.45), 0 1px 0 #3b0764;
+    }
+
+    .auto-gold-btn {
+      background: linear-gradient(180deg, #fde047 0%, #eab308 55%, #a16207 100%);
+      border: 1.5px solid #fef9c3;
+      box-shadow: 0 0 12px rgba(234, 179, 8, 0.4), 0 3px 0 #713f12;
+      color: #271302;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .auto-gold-btn:active {
+      transform: translateY(2px);
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: linear-gradient(180deg, rgba(42, 22, 10, 0.96) 0%, rgba(16, 8, 6, 0.98) 100%);
+      border: 1.5px solid #ffd24c;
+      color: #fff4c2;
+      padding: 5px 14px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 0.75rem;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8), 0 0 12px rgba(255, 195, 50, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 70;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .secret-input {
+      background: rgba(8, 5, 3, 0.9);
+      border: 1.5px solid #f5be3b;
+      color: #fef08a;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-weight: 800;
+      outline: none;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-sparkles" aria-hidden="true"></div>
+  <div id="toast-box" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <!-- نافذة بوابة الرمز السري ودخول الأدمن -->
+  <div id="access-modal" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="access-title">
+    <div class="bottom-dock max-w-sm w-full rounded-2xl p-4 text-right space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 id="access-title" class="text-sm font-black text-amber-300">بوابة الدخول — ماكينة الأرباح</h2>
+        <button id="close-access-btn" type="button" class="icon-btn w-6 h-6 text-xs font-black">✕</button>
+      </div>
+
+      <div id="player-code-section" class="space-y-2">
+        <p class="text-[11px] text-amber-100/90 leading-relaxed">
+          أدخل <strong>الرمز السري</strong> لتشغيل الماكينة (يُستخدم مرة واحدة فقط لكل حساب).
+        </p>
+        <input id="secret-code-input" type="text" dir="ltr" placeholder="أدخل الرمز السري هنا..." class="secret-input text-center text-sm tracking-widest uppercase" />
+        <button id="verify-code-btn" type="button" class="spin-purple-btn w-full rounded-xl py-2 text-xs font-black">
+          تفعيل الرمز السري
+        </button>
+      </div>
+
+      <div class="border-t border-amber-500/30 pt-2.5 space-y-2">
+        <button id="toggle-admin-login-btn" type="button" class="text-[11px] font-bold text-amber-300 underline">
+          تسجيل دخول حساب الأدمن (لتعديل الصور وإدارة الرموز)
+        </button>
+        <div id="admin-login-form" class="hidden space-y-2 pt-1">
+          <input id="admin-email-input" type="email" dir="ltr" placeholder="البريد الإلكتروني للأدمن" class="secret-input text-xs" />
+          <input id="admin-pass-input" type="password" dir="ltr" placeholder="كلمة مرور الأدمن" class="secret-input text-xs" />
+          <button id="admin-signin-btn" type="button" class="auto-gold-btn w-full rounded-xl py-1.5 text-xs font-black">
+            دخول الأدمن
+          </button>
+        </div>
+        <div id="admin-active-bar" class="hidden flex items-center justify-between bg-emerald-950/80 border border-emerald-400/50 rounded-xl px-3 py-1.5 text-[11px]">
+          <span class="text-emerald-300 font-black">متصل كأدمن</span>
+          <button id="admin-signout-btn" type="button" class="bg-rose-700 text-white px-2 py-0.5 rounded-lg font-bold">خروج</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة المساعدة وقواعد اللعبة -->
+  <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="bottom-dock max-w-sm w-full rounded-2xl p-4 text-right space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 id="help-title" class="text-sm font-black text-amber-300">قواعد ماكينة الأرباح</h2>
+        <button id="close-help-btn" type="button" class="icon-btn w-6 h-6 text-xs font-black">✕</button>
+      </div>
+      <p class="text-xs text-amber-100/90 leading-relaxed">
+        تعمل الماكينة برمز سري صالح لمرة واحدة لكل حساب. نسبة الربح <strong>50%</strong>: إذا تطابقت الرموز الثلاثة تربح قيمة الجائزة الظاهرة (10دج إلى 150دج)، وإذا اختلفت يكون حظاً أوفر.
+      </p>
+      <div class="flex justify-end pt-1">
+        <button id="ok-help-btn" type="button" class="auto-gold-btn px-3 py-1 rounded-lg text-[11px] font-black">حسناً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- المسرح ثلاثي الأبعاد بملء الشاشة الكاملة -->
+  <div id="stage-container" aria-label="ماكينة الألعاب ثلاثية الأبعاد">
+    <canvas id="three-canvas"></canvas>
+  </div>
+
+  <!-- طبقة واجهة التحكم العائمة والمصغرة فوق الشاشة -->
+  <main class="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2 sm:p-3">
+    <!-- الشريط العلوي المصغر -->
+    <div class="flex flex-col gap-1.5">
+      <header class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <div class="pointer-events-auto hud-pill rounded-full px-2.5 py-1 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-gradient-to-b from-yellow-200 via-amber-400 to-amber-700 border border-yellow-100 text-amber-950 font-black text-[11px] flex items-center justify-center shadow">
+              $
+            </span>
+            <div class="flex items-baseline gap-1.5 leading-none">
+              <span class="text-[9px] font-bold text-amber-200/80">أرباحي</span>
+              <span id="balance-text" class="text-xs font-black text-amber-300 tracking-wide">0 DZD</span>
+            </div>
+          </div>
+
+          <button id="open-gate-btn" type="button" class="pointer-events-auto hud-pill rounded-full px-2.5 py-1 text-[10px] font-black text-amber-200 flex items-center gap-1">
+            <span>🔑</span>
+            <span id="gate-badge-text">أدخل الرمز السري</span>
+          </button>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-1.5">
+          <button id="fullscreen-btn" type="button" class="icon-btn" title="ملء الشاشة" aria-label="ملء الشاشة">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+            </svg>
+          </button>
+          <button id="sound-btn" type="button" class="icon-btn" title="الصوت" aria-label="الصوت">
+            <svg id="sound-on-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+            </svg>
+            <svg id="sound-off-icon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+            </svg>
+          </button>
+          <button id="help-btn" type="button" class="icon-btn text-xs font-black" title="المساعدة" aria-label="المساعدة">?</button>
+          <!-- زر الإعدادات يظهر فقط لحساب الأدمن -->
+          <button id="settings-btn" type="button" class="icon-btn hidden" title="إعدادات الأدمن" aria-label="إعدادات الأدمن">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- لوحة تخصيص الصور وإدارة الرموز (مخصصة لحساب الأدمن فقط) -->
+      <div id="customize-drawer" class="pointer-events-auto hidden bottom-dock rounded-xl p-2.5 flex flex-col gap-2 text-[11px]">
+        <div class="flex flex-wrap items-center justify-center gap-1.5">
+          <label for="reel-img-input" class="auto-gold-btn px-2.5 py-1 rounded-lg font-black cursor-pointer">
+            صورة البكرات
+          </label>
+          <input id="reel-img-input" type="file" accept="image/*" class="hidden" />
+          <label for="floor-img-input" class="auto-gold-btn px-2.5 py-1 rounded-lg font-black cursor-pointer">
+            صورة الأرضية
+          </label>
+          <input id="floor-img-input" type="file" accept="image/*" class="hidden" />
+          <button id="share-link-btn" type="button" class="auto-gold-btn px-2.5 py-1 rounded-lg font-black">
+            نسخ الرابط
+          </button>
+          <button id="delete-img-btn" type="button" class="bg-rose-700 hover:bg-rose-600 border border-rose-300 text-white px-2.5 py-1 rounded-lg font-black">
+            استعادة الأصل
+          </button>
+        </div>
+
+        <!-- إدارة الرموز السرية في Firebase -->
+        <div class="flex flex-wrap items-center justify-center gap-1.5 border-t border-amber-500/30 pt-2">
+          <input id="new-secret-code-input" type="text" dir="ltr" placeholder="رمز سري جديد (مثل: VIP2026)" class="bg-black/70 border border-amber-400/60 rounded-lg px-2.5 py-1 text-amber-100 outline-none text-[11px] uppercase w-44" />
+          <button id="create-code-btn" type="button" class="spin-purple-btn px-3 py-1 rounded-lg font-black">
+            + إضافة رمز في Firebase
+          </button>
+          <span id="fb-status" class="text-emerald-300 font-bold text-[10px]">Firebase متصل</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- شريط التحكم السفلي المدمج -->
+    <footer class="pointer-events-auto bottom-dock mx-auto w-full max-w-4xl rounded-xl px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+      <div class="control-box rounded-lg px-2.5 py-1 flex flex-col items-center justify-center min-w-[100px] flex-1 sm:flex-initial">
+        <span class="text-[9px] font-bold text-amber-200/80 leading-none mb-1">حالة الرمز السري</span>
+        <span id="code-status-val" class="text-xs font-black text-rose-400">مقفل 🔒</span>
+      </div>
+
+      <div class="control-box rounded-lg px-2.5 py-1 flex flex-col items-center justify-center min-w-[96px] flex-1 sm:flex-initial">
+        <span class="text-[9px] font-bold text-amber-200/80 leading-none mb-1">نسبة الربح</span>
+        <span class="text-xs font-black text-emerald-300">50% عشوائي</span>
+      </div>
+
+      <div class="control-box rounded-lg px-2.5 py-1 flex flex-col items-center justify-center min-w-[106px] flex-1 sm:flex-initial">
+        <span class="text-[9px] font-bold text-amber-200/80 leading-none mb-1">آخر نتيجة</span>
+        <span id="last-result-val" class="text-xs font-black text-amber-300">—</span>
+      </div>
+
+      <button id="spin-btn" type="button" class="spin-purple-btn flex-[1.5] min-w-[130px] rounded-lg py-2 px-4 flex items-center justify-center gap-1.5 text-sm font-black">
+        <span>↻</span>
+        <span>تدوير</span>
+      </button>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // تهيئة إعدادات Firebase الخاصة بالمشروع
+      const firebaseConfig = {
+        apiKey: "AIzaSyB79YXhOC3LLleTcBc6POpGzMgvsbivd38",
+        authDomain: "dron-dfd57.firebaseapp.com",
+        databaseURL: "https://dron-dfd57-default-rtdb.firebaseio.com",
+        projectId: "dron-dfd57",
+        storageBucket: "dron-dfd57.firebasestorage.app",
+        messagingSenderId: "362966422517",
+        appId: "1:362966422517:web:07833af0d9ff2f9eca46bc",
+        measurementId: "G-GD53XREZEV"
+      };
+
+      let fbApp = null;
+      let fbAuth = null;
+      let fbDb = null;
+      try {
+        fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        fbAuth = firebase.auth();
+        fbDb = firebase.database();
+      } catch (e) {
+        console.error('Firebase init error:', e);
+      }
+
+      // قائمة الجوائز العشر حسب القالب المطلوب
+      const PRIZE_ITEMS = [
+        { id: 'p100', label: '100دج', value: 100, isWin: true },
+        { id: 'p150', label: '150دج', value: 150, isWin: true },
+        { id: 'p50',  label: '50دج',  value: 50,  isWin: true },
+        { id: 'p20a', label: '20دج',  value: 20,  isWin: true },
+        { id: 'p10',  label: '10دج',  value: 10,  isWin: true },
+        { id: 'p20b', label: '20دج',  value: 20,  isWin: true },
+        { id: 'p70',  label: '70دج',  value: 70,  isWin: true },
+        { id: 'p30',  label: '30دج',  value: 30,  isWin: true },
+        { id: 'p40',  label: '40دج',  value: 40,  isWin: true },
+        { id: 'luck', label: 'حظ أوفر', value: 0, isWin: false }
+      ];
+
+      const state = {
+        balance: 0,
+        isSpinning: false,
+        soundEnabled: true,
+        targetRotY: 0,
+        currentRotY: 0,
+        isDragging: false,
+        pointerMoved: false,
+        lastPointerX: 0,
+        customReelImage: '',
+        customFloorImage: '',
+        customBackdropImage: '',
+        currentUser: null,
+        isAdmin: false,
+        activeCode: '',
+        hasUnlockedPlay: false,
+        hasPlayedThisAccount: false
+      };
+
+      const toastEl = document.getElementById('toast-box');
+      const stageContainer = document.getElementById('stage-container');
+      const canvas = document.getElementById('three-canvas');
+      const balanceText = document.getElementById('balance-text');
+      const codeStatusVal = document.getElementById('code-status-val');
+      const lastResultVal = document.getElementById('last-result-val');
+      const gateBadgeText = document.getElementById('gate-badge-text');
+      const spinBtn = document.getElementById('spin-btn');
+      const soundBtn = document.getElementById('sound-btn');
+      const soundOnIcon = document.getElementById('sound-on-icon');
+      const soundOffIcon = document.getElementById('sound-off-icon');
+      const helpBtn = document.getElementById('help-btn');
+      const helpModal = document.getElementById('help-modal');
+      const closeHelpBtn = document.getElementById('close-help-btn');
+      const okHelpBtn = document.getElementById('ok-help-btn');
+      const accessModal = document.getElementById('access-modal');
+      const openGateBtn = document.getElementById('open-gate-btn');
+      const closeAccessBtn = document.getElementById('close-access-btn');
+      const secretCodeInput = document.getElementById('secret-code-input');
+      const verifyCodeBtn = document.getElementById('verify-code-btn');
+      const toggleAdminLoginBtn = document.getElementById('toggle-admin-login-btn');
+      const adminLoginForm = document.getElementById('admin-login-form');
+      const adminEmailInput = document.getElementById('admin-email-input');
+      const adminPassInput = document.getElementById('admin-pass-input');
+      const adminSigninBtn = document.getElementById('admin-signin-btn');
+      const adminActiveBar = document.getElementById('admin-active-bar');
+      const adminSignoutBtn = document.getElementById('admin-signout-btn');
+      const settingsBtn = document.getElementById('settings-btn');
+      const fullscreenBtn = document.getElementById('fullscreen-btn');
+      const customizeDrawer = document.getElementById('customize-drawer');
+      const fbStatus = document.getElementById('fb-status');
+
+      let toastTimer = null;
+      let scene = null;
+      let camera = null;
+      let renderer = null;
+      let machineRoot = null;
+      let backEnsembleGroup = null;
+      let jesterBackGroup = null;
+      let luckyCharmGroup = null;
+      let luckyStarMesh = null;
+      let canopy3DGroup = null;
+      let canopyLampBulb = null;
+      let canopyLampGlow = null;
+      let canopyLampLight = null;
+      let purpleStripDots = [];
+      let pullLeverGroup = null;
+      let rouletteWheelGroup = null;
+      let redDiceGroup = null;
+      let secondDiceGroup = null;
+      let floorMesh = null;
+      let farBackdropWall = null;
+      let defaultBackdropTex = null;
+      let reels = [];
+      let paylineGroup = null;
+      let floatingCoins = [];
+      let sideCrownBulbs = [];
+      let crownFantasyDots = [];
+      let ambientSparkles = null;
+      let winterSnowPoints = null;
+      let winterSnowVelocities = null;
+      let snowFlakeTexture = null;
+      let leverPullAnim = 0;
+      let tslPulseBoost = 0;
+
+      // عرض رسالة تنبيه سريعة
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 2800);
+      }
+
+      // تنسيق المبالغ بالدينار الجزائري
+      function formatDzd(num) {
+        return Math.max(0, Math.round(num)).toLocaleString('en-US') + ' DZD';
+      }
+
+      // تحديث واجهة المستخدم وحالة الصلاحيات
+      function syncHud() {
+        balanceText.textContent = formatDzd(state.balance);
+
+        if (state.isAdmin) {
+          settingsBtn.classList.remove('hidden');
+          adminActiveBar.classList.remove('hidden');
+          adminLoginForm.classList.add('hidden');
+          gateBadgeText.textContent = 'حساب الأدمن';
+        } else {
+          settingsBtn.classList.add('hidden');
+          customizeDrawer.classList.add('hidden');
+          adminActiveBar.classList.add('hidden');
+          gateBadgeText.textContent = state.hasUnlockedPlay ? ('الرمز: ' + state.activeCode) : 'أدخل الرمز السري';
+        }
+
+        if (state.hasPlayedThisAccount) {
+          codeStatusVal.textContent = 'تم اللعب ✓';
+          codeStatusVal.className = 'text-xs font-black text-amber-300';
+        } else if (state.hasUnlockedPlay || state.isAdmin) {
+          codeStatusVal.textContent = 'مفعّل 🔓';
+          codeStatusVal.className = 'text-xs font-black text-emerald-300';
+        } else {
+          codeStatusVal.textContent = 'مقفل 🔒';
+          codeStatusVal.className = 'text-xs font-black text-rose-400';
+        }
+
+        const canPlay = !state.isSpinning && (state.isAdmin || (state.hasUnlockedPlay && !state.hasPlayedThisAccount));
+        spinBtn.disabled = !canPlay;
+        spinBtn.style.opacity = canPlay ? '1' : '0.55';
+
+        soundOnIcon.classList.toggle('hidden', !state.soundEnabled);
+        soundOffIcon.classList.toggle('hidden', state.soundEnabled);
+      }
+
+      // خامة بلورة ثلج ناعمة
+      function createSnowFlakeTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+
+        const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 58);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        grad.addColorStop(0.45, 'rgba(240, 249, 255, 0.88)');
+        grad.addColorStop(0.78, 'rgba(219, 234, 254, 0.35)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(64, 64, 58, 0, Math.PI * 2);
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة حواف رقائق اللعب
+      function createChipRimTexture(primaryHex, stripeHex) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        const stripes = 18;
+        const sw = c.width / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? primaryHex : stripeHex;
+          ctx.fillRect(i * sw, 0, sw + 1, c.height);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة وجه رقاقة اللعب
+      function createPokerChipFaceTexture(mainHex, accentHex, suitChar) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.translate(256, 256);
+
+        ctx.fillStyle = mainHex;
+        ctx.beginPath();
+        ctx.arc(0, 0, 248, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(a);
+          ctx.fillStyle = accentHex;
+          ctx.fillRect(184, -18, 48, 36);
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, 174, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = accentHex;
+        ctx.font = '900 185px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(suitChar, 0, 12);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة وجوه النرد
+      function createDiceFaceTexture(num) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 256, 256);
+        g.addColorStop(0, '#ff2a44');
+        g.addColorStop(0.5, '#c81028');
+        g.addColorStop(1, '#7a0616');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.strokeStyle = 'rgba(255, 220, 225, 0.45)';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(8, 8, 240, 240);
+
+        const pipCoords = {
+          1: [[128, 128]],
+          2: [[68, 68], [188, 188]],
+          3: [[64, 64], [128, 128], [192, 192]],
+          4: [[68, 68], [188, 68], [68, 188], [188, 188]],
+          5: [[68, 68], [188, 68], [128, 128], [68, 188], [188, 188]],
+          6: [[68, 58], [188, 58], [68, 128], [188, 128], [68, 198], [188, 198]]
+        };
+
+        const pts = pipCoords[num] || pipCoords[1];
+        pts.forEach(([px, py]) => {
+          ctx.fillStyle = '#fff9f2';
+          ctx.beginPath();
+          ctx.arc(px, py, 22, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة عجلة الروليت
+      function createRouletteTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.translate(256, 256);
+
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.arc(0, 0, 250, 0, Math.PI * 2);
+        ctx.fill();
+
+        const pockets = 24;
+        for (let i = 0; i < pockets; i++) {
+          const a0 = (i / pockets) * Math.PI * 2;
+          const a1 = ((i + 1) / pockets) * Math.PI * 2;
+          const aMid = (a0 + a1) * 0.5;
+
+          ctx.fillStyle = i === 0 ? '#15803d' : (i % 2 === 0 ? '#dc2626' : '#111827');
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 224, a0, a1);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.save();
+          ctx.rotate(aMid + Math.PI / 2);
+          ctx.fillStyle = '#fff9db';
+          ctx.font = '900 22px "Cairo", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(i === 0 ? '0' : i), 0, -192);
+          ctx.restore();
+        }
+
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.arc(0, 0, 128, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff9db';
+        ctx.font = '900 92px "Cairo", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('π', 0, 4);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة دائرة حرف "ت"
+      function createLetterTaCircleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.translate(256, 256);
+
+        const circleGrad = ctx.createRadialGradient(-40, -50, 20, 0, 0, 244);
+        circleGrad.addColorStop(0, '#c084fc');
+        circleGrad.addColorStop(0.45, '#be185d');
+        circleGrad.addColorStop(0.82, '#1e1b4b');
+        circleGrad.addColorStop(1, '#090514');
+        ctx.fillStyle = circleGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 244, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.75)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 204, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, 240, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const letterGrad = ctx.createLinearGradient(-90, -100, 90, 105);
+        letterGrad.addColorStop(0, '#67e8f9');
+        letterGrad.addColorStop(0.5, '#fef08a');
+        letterGrad.addColorStop(1, '#f472b6');
+
+        ctx.font = '900 205px "Cairo", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 18;
+        ctx.strokeStyle = 'rgba(15, 5, 36, 0.92)';
+        ctx.strokeText('ت', 0, 16);
+        ctx.fillStyle = letterGrad;
+        ctx.fillText('ت', 0, 16);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة لافتة GRAND CHOSE
+      function createFantasyTitleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 768;
+        c.height = 190;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 768, 190);
+
+        const awningGrad = ctx.createLinearGradient(0, 12, 0, 178);
+        awningGrad.addColorStop(0, '#581c87');
+        awningGrad.addColorStop(0.5, '#be185d');
+        awningGrad.addColorStop(1, '#1e3a8a');
+        ctx.fillStyle = awningGrad;
+
+        ctx.beginPath();
+        ctx.moveTo(46, 16);
+        ctx.quadraticCurveTo(384, 4, 722, 16);
+        ctx.lineTo(742, 126);
+
+        const scallops = 12;
+        const startX = 742;
+        const endX = 26;
+        const stepX = (endX - startX) / scallops;
+        for (let i = 0; i < scallops; i++) {
+          const xMid = startX + stepX * (i + 0.5);
+          const xNext = startX + stepX * (i + 1);
+          ctx.quadraticCurveTo(xMid, 168, xNext, 126);
+        }
+
+        ctx.lineTo(46, 16);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        const textGrad = ctx.createLinearGradient(120, 32, 648, 126);
+        textGrad.addColorStop(0, '#67e8f9');
+        textGrad.addColorStop(0.35, '#f0abfc');
+        textGrad.addColorStop(0.7, '#fde047');
+        textGrad.addColorStop(1, '#38bdf8');
+
+        ctx.font = '900 66px "Cairo", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 12;
+        ctx.strokeStyle = 'rgba(20, 5, 42, 0.94)';
+        ctx.strokeText('GRAND CHOSE', 384, 82);
+        ctx.fillStyle = textGrad;
+        ctx.fillText('GRAND CHOSE', 384, 82);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة الشريط البنفسجي أرباح سهلة
+      function createEasyWinsYellowBannerTexture() {
+        const c = document.createElement('canvas');
+        c.width = 640;
+        c.height = 112;
+        const ctx = c.getContext('2d');
+
+        const barGrad = ctx.createLinearGradient(0, 8, 0, 104);
+        barGrad.addColorStop(0, '#c084fc');
+        barGrad.addColorStop(0.5, '#7e22ce');
+        barGrad.addColorStop(1, '#3b0764');
+        ctx.fillStyle = barGrad;
+
+        ctx.beginPath();
+        ctx.roundRect(12, 10, 616, 92, 24);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.font = '900 50px "Cairo", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = 'rgba(24, 6, 48, 0.95)';
+        ctx.strokeText('أرباح سهلة', 320, 58);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('أرباح سهلة', 320, 58);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة بطاقات اللعب الجانبية
+      function createPlayingCardTexture(rankChar, suitSymbol, colorHex) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 360;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#141118';
+        ctx.fillRect(0, 0, 256, 360);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 12;
+        ctx.strokeRect(8, 8, 240, 344);
+
+        ctx.fillStyle = colorHex;
+        ctx.font = '900 54px "Cairo", Arial, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(rankChar, 24, 66);
+        ctx.font = '900 44px Arial, sans-serif';
+        ctx.fillText(suitSymbol, 26, 114);
+
+        ctx.font = '900 132px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(suitSymbol, 128, 204);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة أسطوانة البكرة
+      function createJokerDrumWrapTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, 512, 0);
+        bg.addColorStop(0, '#d6c7a9');
+        bg.addColorStop(0.18, '#fffdf7');
+        bg.addColorStop(0.5, '#ffffff');
+        bg.addColorStop(0.82, '#fffdf7');
+        bg.addColorStop(1, '#d6c7a9');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 512);
+
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 0, 512, 14);
+        ctx.fillRect(0, 498, 512, 14);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة رموز الجوائز المرسومة مباشرة على الرولو بدون بلاكة أو خلفية
+      function createPrizeReelFaceTexture(prizeItem) {
+        const c = document.createElement('canvas');
+        c.width = 320;
+        c.height = 240;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 320, 240);
+
+        ctx.save();
+        ctx.translate(160, 120);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (!prizeItem.isWin) {
+          ctx.font = '900 62px "Cairo", Arial, sans-serif';
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = '#0f172a';
+          ctx.strokeText('حظ أوفر', 0, 4);
+          ctx.fillStyle = '#475569';
+          ctx.fillText('حظ أوفر', 0, 4);
+        } else {
+          ctx.font = '900 84px "Cairo", Arial, sans-serif';
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = '#1f1002';
+          ctx.strokeText(prizeItem.label, 0, 6);
+
+          const textGrad = ctx.createLinearGradient(0, -45, 0, 48);
+          if (prizeItem.value >= 100) {
+            textGrad.addColorStop(0, '#ff3b5c');
+            textGrad.addColorStop(1, '#991b1b');
+          } else if (prizeItem.value >= 50) {
+            textGrad.addColorStop(0, '#a855f7');
+            textGrad.addColorStop(1, '#581c87');
+          } else {
+            textGrad.addColorStop(0, '#f59e0b');
+            textGrad.addColorStop(1, '#92400e');
+          }
+          ctx.fillStyle = textGrad;
+          ctx.fillText(prizeItem.label, 0, 6);
+        }
+
+        ctx.restore();
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة زخرفة هيكل الماكينة
+      function createJesterArtTexture(variant) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 512, 512);
+        bgGrad.addColorStop(0, '#6b0714');
+        bgGrad.addColorStop(0.5, '#2b050b');
+        bgGrad.addColorStop(1, '#120306');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        const step = 64;
+        for (let y = 0; y < 512; y += step) {
+          for (let x = 0; x < 512; x += step) {
+            ctx.fillStyle = ((x + y) / step) % 2 === 0 ? 'rgba(220, 20, 44, 0.28)' : 'rgba(255, 200, 60, 0.12)';
+            ctx.beginPath();
+            ctx.moveTo(x + step / 2, y);
+            ctx.lineTo(x + step, y + step / 2);
+            ctx.lineTo(x + step / 2, y + step);
+            ctx.lineTo(x, y + step / 2);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(14, 14, 484, 484);
+
+        ctx.save();
+        ctx.translate(256, 256);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 128, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 128, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff5c0';
+        ctx.font = '900 54px "Cairo", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(variant === 'front' ? 'GC' : '★', 0, 4);
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة وجه العملة الذهبية
+      function createRealisticCoinFaceTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.translate(256, 256);
+
+        const baseGrad = ctx.createRadialGradient(-75, -75, 18, 0, 0, 248);
+        baseGrad.addColorStop(0, '#fff7b2');
+        baseGrad.addColorStop(0.28, '#ffd43b');
+        baseGrad.addColorStop(0.68, '#d49615');
+        baseGrad.addColorStop(0.92, '#8c5a04');
+        baseGrad.addColorStop(1, '#593602');
+        ctx.fillStyle = baseGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 246, 0, Math.PI * 2);
+        ctx.fill();
+
+        const teeth = 72;
+        for (let i = 0; i < teeth; i++) {
+          const a = (i / teeth) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(a);
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 249, 196, 0.55)' : 'rgba(72, 41, 2, 0.55)';
+          ctx.fillRect(226, -3.5, 18, 7);
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = '#fff099';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 206, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(92, 54, 4, 0.75)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 196, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let d = 0; d < 16; d++) {
+          const ang = (d / 16) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(0, -168, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.font = '900 170px "Cairo", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(66, 36, 2, 0.72)';
+        ctx.fillText('$', 5, 16);
+
+        const symGrad = ctx.createLinearGradient(0, -85, 0, 85);
+        symGrad.addColorStop(0, '#fffbe0');
+        symGrad.addColorStop(0.5, '#facc15');
+        symGrad.addColorStop(1, '#9a6206');
+        ctx.fillStyle = symGrad;
+        ctx.fillText('$', 0, 10);
+
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255, 250, 210, 0.7)';
+        ctx.strokeText('$', 0, 10);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة حافة العملة المسننة
+      function createRealisticCoinRimTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+
+        const rimGrad = ctx.createLinearGradient(0, 0, 0, 64);
+        rimGrad.addColorStop(0, '#8a5504');
+        rimGrad.addColorStop(0.35, '#ffd84d');
+        rimGrad.addColorStop(0.65, '#ffe985');
+        rimGrad.addColorStop(1, '#704202');
+        ctx.fillStyle = rimGrad;
+        ctx.fillRect(0, 0, 512, 64);
+
+        const ridges = 64;
+        const step = 512 / ridges;
+        for (let i = 0; i < ridges; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 252, 210, 0.35)' : 'rgba(48, 25, 1, 0.42)';
+          ctx.fillRect(i * step, 0, step * 0.55, 64);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function buildRealisticCoinMesh(coinFaceMat, coinRimMat) {
+        const coinGroup = new THREE.Group();
+
+        const disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.065, 48),
+          [coinRimMat, coinFaceMat, coinFaceMat]
+        );
+        disc.rotation.x = Math.PI / 2;
+        disc.castShadow = true;
+        coinGroup.add(disc);
+
+        [-0.034, 0.034].forEach((zOff) => {
+          const bevelRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.255, 0.018, 12, 48),
+            new THREE.MeshStandardMaterial({
+              color: 0xffe066,
+              metalness: 0.94,
+              roughness: 0.14
+            })
+          );
+          bevelRing.position.z = zOff;
+          coinGroup.add(bevelRing);
+        });
+
+        return coinGroup;
+      }
+
+      // خامة الأرضية القرمزية والذهبية
+      function createFloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 1024;
+        const ctx = c.getContext('2d');
+        ctx.translate(512, 512);
+
+        const g = ctx.createRadialGradient(0, 0, 30, 0, 0, 505);
+        g.addColorStop(0, '#be123c');
+        g.addColorStop(0.45, '#6b0714');
+        g.addColorStop(0.76, '#29040b');
+        g.addColorStop(0.9, '#b45309');
+        g.addColorStop(1, '#fde047');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 508, 0, Math.PI * 2);
+        ctx.fill();
+
+        [478, 436, 330, 195].forEach((rad, idx) => {
+          ctx.strokeStyle = idx % 2 === 0 ? '#fbbf24' : 'rgba(254, 240, 138, 0.55)';
+          ctx.lineWidth = idx === 0 ? 10 : 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        const rays = 24;
+        for (let i = 0; i < rays; i++) {
+          const a0 = (i / rays) * Math.PI * 2;
+          const a1 = ((i + 0.5) / rays) * Math.PI * 2;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 191, 36, 0.14)' : 'rgba(244, 63, 94, 0.12)';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 428, a0, a1);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // خامة الخلفية الليلية الحقيقية
+      function createBackdropTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, 512);
+        skyGrad.addColorStop(0, '#02040a');
+        skyGrad.addColorStop(0.45, '#071126');
+        skyGrad.addColorStop(0.8, '#0c1c3d');
+        skyGrad.addColorStop(1, '#030712');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        const moonGlow = ctx.createRadialGradient(780, 110, 8, 780, 110, 170);
+        moonGlow.addColorStop(0, 'rgba(224, 242, 254, 0.22)');
+        moonGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.08)');
+        moonGlow.addColorStop(1, 'rgba(2, 4, 10, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        for (let i = 0; i < 140; i++) {
+          const x = (i * 137.5) % 1024;
+          const y = (i * 73.1) % 390;
+          const r = (i % 4 === 0) ? 2.2 : ((i % 2 === 0) ? 1.4 : 0.9);
+          ctx.fillStyle = i % 5 === 0
+            ? 'rgba(254, 249, 195, 0.9)'
+            : (i % 3 === 0 ? 'rgba(186, 230, 253, 0.85)' : 'rgba(255, 255, 255, 0.75)');
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function buildReelSymbolMesh() {
+        return new THREE.Group();
+      }
+
+      function createJesterCardFaceTexture(labelText, suitSymbol, isRedSuit) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 368;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#fffdf7';
+        ctx.fillRect(0, 0, 256, 368);
+
+        ctx.strokeStyle = '#d4af37';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(8, 8, 240, 352);
+
+        const ink = isRedSuit ? '#dc142c' : '#111827';
+        ctx.fillStyle = ink;
+        ctx.font = '900 44px Arial, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(labelText, 22, 56);
+        ctx.font = '900 36px Arial, sans-serif';
+        ctx.fillText(suitSymbol, 24, 96);
+
+        ctx.save();
+        ctx.translate(234, 344);
+        ctx.rotate(Math.PI);
+        ctx.font = '900 44px Arial, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(labelText, 0, 34);
+        ctx.font = '900 36px Arial, sans-serif';
+        ctx.fillText(suitSymbol, 2, 74);
+        ctx.restore();
+
+        ctx.font = '900 128px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = ink;
+        ctx.fillText(suitSymbol, 128, 192);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // بناء مجسم الجوكر ثلاثي الأبعاد
+      function buildJesterCharacter(goldMat, rubyMat) {
+        const jester = new THREE.Group();
+
+        const skinMat = new THREE.MeshStandardMaterial({
+          color: 0xfff5f0,
+          roughness: 0.32,
+          metalness: 0.04
+        });
+        const leatherRedMat = new THREE.MeshStandardMaterial({
+          color: 0xe1132d,
+          roughness: 0.2,
+          metalness: 0.3
+        });
+        const leatherBlackMat = new THREE.MeshStandardMaterial({
+          color: 0x0f1117,
+          roughness: 0.24,
+          metalness: 0.34
+        });
+        const gloveMat = new THREE.MeshStandardMaterial({
+          color: 0xfcfcfc,
+          roughness: 0.26,
+          metalness: 0.06
+        });
+        const hairMat = new THREE.MeshStandardMaterial({
+          color: 0x8a431b,
+          roughness: 0.44,
+          metalness: 0.08
+        });
+        const eyeWhiteMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.14
+        });
+        const irisBlueMat = new THREE.MeshStandardMaterial({
+          color: 0x1d9bf0,
+          roughness: 0.16
+        });
+        const pupilDarkMat = new THREE.MeshStandardMaterial({
+          color: 0x090d16,
+          roughness: 0.12
+        });
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.94, 1.72, 32), leatherBlackMat);
+        torso.position.y = 0.68;
+        torso.castShadow = true;
+        jester.add(torso);
+
+        const rightLapel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.68, 0.22), leatherRedMat);
+        rightLapel.position.set(0.46, 0.68, 0.74);
+        rightLapel.rotation.y = 0.28;
+        jester.add(rightLapel);
+
+        const leftLapel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.68, 0.22), leatherRedMat);
+        leftLapel.position.set(-0.46, 0.68, 0.74);
+        leftLapel.rotation.y = -0.28;
+        jester.add(leftLapel);
+
+        const goldCenterTrim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.7, 0.14), goldMat);
+        goldCenterTrim.position.set(0, 0.68, 0.86);
+        jester.add(goldCenterTrim);
+
+        const chestDiamonds = [
+          { x: -0.24, y: 0.96, z: 0.85 },
+          { x: 0.24, y: 0.96, z: 0.85 },
+          { x: -0.24, y: 0.48, z: 0.87 },
+          { x: 0.24, y: 0.48, z: 0.87 }
+        ];
+        chestDiamonds.forEach((cd) => {
+          const diamond = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.04), leatherRedMat);
+          diamond.position.set(cd.x, cd.y, cd.z);
+          diamond.rotation.z = Math.PI / 4;
+          jester.add(diamond);
+        });
+
+        [0.18, 0.56, 0.94, 1.28].forEach((by) => {
+          const btn = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 18), goldMat);
+          btn.position.set(0, by, 0.91);
+          jester.add(btn);
+        });
+
+        const neckColumn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.27, 0.33, 0.52, 24),
+          skinMat
+        );
+        neckColumn.position.set(0, 1.72, 0.04);
+        neckColumn.castShadow = true;
+        jester.add(neckColumn);
+
+        const throatShadow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.25, 0.29, 0.24, 20),
+          new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.45 })
+        );
+        throatShadow.position.set(0, 1.82, 0.07);
+        jester.add(throatShadow);
+
+        for (let r = 0; r < 22; r++) {
+          const ang = (r / 22) * Math.PI * 2;
+          const ruffle = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 14), gloveMat);
+          ruffle.position.set(Math.sin(ang) * 0.64, 1.56, Math.cos(ang) * 0.64 + 0.05);
+          ruffle.rotation.x = Math.cos(ang) * 0.95 + 0.2;
+          ruffle.rotation.z = -Math.sin(ang) * 0.95;
+          jester.add(ruffle);
+
+          const ruffleGoldEdge = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.015, 8, 16), goldMat);
+          ruffleGoldEdge.position.set(Math.sin(ang) * 0.72, 1.62, Math.cos(ang) * 0.72 + 0.06);
+          ruffleGoldEdge.rotation.y = ang;
+          jester.add(ruffleGoldEdge);
+        }
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 2.38, 0.08);
+        jester.add(headGroup);
+
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.67, 36, 36), skinMat);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        for (let h = 0; h < 16; h++) {
+          const ha = -1.42 + (h / 15) * 2.84;
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 14), hairMat);
+          curl.position.set(
+            Math.sin(ha) * 0.68,
+            0.33 + Math.cos(ha) * 0.09,
+            0.22 + Math.cos(ha) * 0.36
+          );
+          headGroup.add(curl);
+        }
+
+        const backHairCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.68, 28, 28, 0, Math.PI * 2, 0, Math.PI * 0.65),
+          hairMat
+        );
+        backHairCap.position.set(0, 0.08, -0.08);
+        backHairCap.rotation.x = -0.35;
+        headGroup.add(backHairCap);
+
+        [-0.68, 0.68].forEach((sideX, idx) => {
+          const earCurl = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.058, 12, 22), hairMat);
+          earCurl.position.set(sideX, -0.02, 0.16);
+          earCurl.rotation.y = idx === 0 ? 0.55 : -0.55;
+          headGroup.add(earCurl);
+        });
+
+        const rightEyeBall = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 20), eyeWhiteMat);
+        rightEyeBall.position.set(-0.23, 0.1, 0.58);
+        headGroup.add(rightEyeBall);
+
+        const rightIris = new THREE.Mesh(new THREE.SphereGeometry(0.076, 18, 18), irisBlueMat);
+        rightIris.position.set(-0.23, 0.1, 0.675);
+        headGroup.add(rightIris);
+
+        const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 14), pupilDarkMat);
+        rightPupil.position.set(-0.23, 0.1, 0.715);
+        headGroup.add(rightPupil);
+
+        const rightEyeHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), eyeWhiteMat);
+        rightEyeHighlight.position.set(-0.2, 0.13, 0.745);
+        headGroup.add(rightEyeHighlight);
+
+        const rightLashArch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.135, 0.026, 10, 22, Math.PI * 0.85),
+          pupilDarkMat
+        );
+        rightLashArch.position.set(-0.23, 0.11, 0.62);
+        rightLashArch.rotation.z = 0.22;
+        headGroup.add(rightLashArch);
+
+        [-0.25, 0.25].forEach((cheekX) => {
+          const cheekTri = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.14, 3), leatherRedMat);
+          cheekTri.position.set(cheekX, -0.07, 0.66);
+          cheekTri.rotation.x = Math.PI;
+          headGroup.add(cheekTri);
+        });
+
+        const leftWinkCurve = new THREE.Mesh(
+          new THREE.TorusGeometry(0.125, 0.032, 12, 22, Math.PI),
+          pupilDarkMat
+        );
+        leftWinkCurve.position.set(0.23, 0.07, 0.64);
+        leftWinkCurve.rotation.x = 0.22;
+        headGroup.add(leftWinkCurve);
+
+        const leftBrowArch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.16, 0.026, 10, 20, Math.PI * 0.75),
+          hairMat
+        );
+        leftBrowArch.position.set(0.23, 0.24, 0.61);
+        leftBrowArch.rotation.z = -0.15;
+        headGroup.add(leftBrowArch);
+
+        const noseSphere = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 24), leatherRedMat);
+        noseSphere.position.set(0, -0.03, 0.71);
+        noseSphere.castShadow = true;
+        headGroup.add(noseSphere);
+
+        const noseGloss = new THREE.Mesh(
+          new THREE.SphereGeometry(0.042, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffb3be })
+        );
+        noseGloss.position.set(-0.045, 0.02, 0.84);
+        headGroup.add(noseGloss);
+
+        const smileCurve = new THREE.Mesh(
+          new THREE.TorusGeometry(0.24, 0.036, 12, 24, Math.PI * 0.9),
+          leatherRedMat
+        );
+        smileCurve.position.set(0, -0.22, 0.62);
+        smileCurve.rotation.x = Math.PI * 0.85;
+        headGroup.add(smileCurve);
+
+        const hatGroup = new THREE.Group();
+        hatGroup.position.set(0, 0.44, 0.04);
+        hatGroup.rotation.x = -0.04;
+        headGroup.add(hatGroup);
+
+        const hatCoreCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.71, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.58),
+          leatherRedMat
+        );
+        hatCoreCap.position.set(0, 0.02, 0);
+        hatGroup.add(hatCoreCap);
+
+        const goldBand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.76, 0.72, 0.28, 40),
+          goldMat
+        );
+        hatGroup.add(goldBand);
+
+        const crownUpperRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.75, 0.036, 14, 40),
+          goldMat
+        );
+        crownUpperRim.rotation.x = Math.PI / 2;
+        crownUpperRim.position.y = 0.14;
+        hatGroup.add(crownUpperRim);
+
+        for (let g = 0; g < 7; g++) {
+          const ga = ((g - 3) / 3) * 1.24;
+          const peakScale = g === 3 ? 1.28 : 1.0;
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(0.165 * peakScale, 0.34 * peakScale, 4), goldMat);
+          peak.position.set(Math.sin(ga) * 0.75, 0.25 + (g === 3 ? 0.04 : 0), Math.cos(ga) * 0.75);
+          peak.rotation.y = Math.PI / 4;
+          peak.rotation.z = -Math.sin(ga) * 0.28;
+          hatGroup.add(peak);
+
+          const rubyStone = new THREE.Mesh(new THREE.OctahedronGeometry(0.105 * (g === 3 ? 1.2 : 1), 0), rubyMat);
+          rubyStone.position.set(Math.sin(ga) * 0.77, 0.02, Math.cos(ga) * 0.77);
+          rubyStone.scale.set(1.12, 1.42, 0.65);
+          hatGroup.add(rubyStone);
+        }
+
+        const hornConfigs = [
+          {
+            pts: [
+              new THREE.Vector3(-0.32, 0.14, 0.14),
+              new THREE.Vector3(-1.05, 0.94, 0.28),
+              new THREE.Vector3(-1.66, 0.88, 0.32),
+              new THREE.Vector3(-1.88, 0.22, 0.26),
+              new THREE.Vector3(-1.72, -0.26, 0.22)
+            ],
+            mainMat: leatherRedMat,
+            stripeMat: leatherBlackMat,
+            bellPos: [-1.7, -0.48, 0.22]
+          },
+          {
+            pts: [
+              new THREE.Vector3(0.32, 0.14, 0.14),
+              new THREE.Vector3(1.05, 0.94, 0.28),
+              new THREE.Vector3(1.66, 0.88, 0.32),
+              new THREE.Vector3(1.88, 0.22, 0.26),
+              new THREE.Vector3(1.72, -0.26, 0.22)
+            ],
+            mainMat: leatherBlackMat,
+            stripeMat: leatherRedMat,
+            bellPos: [1.7, -0.48, 0.22]
+          },
+          {
+            pts: [
+              new THREE.Vector3(0.0, 0.16, -0.26),
+              new THREE.Vector3(0.0, 0.92, -0.72),
+              new THREE.Vector3(0.0, 1.24, -1.08),
+              new THREE.Vector3(0.0, 0.58, -1.28),
+              new THREE.Vector3(0.0, 0.24, -1.18)
+            ],
+            mainMat: leatherRedMat,
+            stripeMat: leatherBlackMat,
+            bellPos: [0.0, 0.02, -1.2]
+          }
+        ];
+
+        hornConfigs.forEach((hc) => {
+          const curve = new THREE.CatmullRomCurve3(hc.pts);
+          const tubularSegments = 36;
+          const radialSegments = 24;
+          const hornGeo = new THREE.TubeGeometry(curve, tubularSegments, 0.28, radialSegments, false);
+          const posAttr = hornGeo.attributes.position;
+          const centerPt = new THREE.Vector3();
+
+          for (let i = 0; i < posAttr.count; i++) {
+            const segIdx = Math.floor(i / (radialSegments + 1));
+            const u = Math.min(1, segIdx / tubularSegments);
+            curve.getPointAt(u, centerPt);
+            const taper = 1.16 - u * 0.6;
+            posAttr.setXYZ(
+              i,
+              centerPt.x + (posAttr.getX(i) - centerPt.x) * taper,
+              centerPt.y + (posAttr.getY(i) - centerPt.y) * taper,
+              centerPt.z + (posAttr.getZ(i) - centerPt.z) * taper
+            );
+          }
+          hornGeo.computeVertexNormals();
+
+          const hornMesh = new THREE.Mesh(hornGeo, hc.mainMat);
+          hornMesh.castShadow = true;
+          hatGroup.add(hornMesh);
+
+          const sideStripe = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 36, 0.145, 16, false),
+            hc.stripeMat
+          );
+          sideStripe.position.set(0, 0.08, 0.11);
+          hatGroup.add(sideStripe);
+
+          const goldTrimTube = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 36, 0.036, 12, false),
+            goldMat
+          );
+          goldTrimTube.position.y += 0.16;
+          hatGroup.add(goldTrimTube);
+
+          const goldTipCollar = new THREE.Mesh(
+            new THREE.TorusGeometry(0.165, 0.046, 14, 26),
+            goldMat
+          );
+          goldTipCollar.position.set(hc.bellPos[0], hc.bellPos[1] + 0.18, hc.bellPos[2]);
+          goldTipCollar.rotation.x = Math.PI / 2;
+          hatGroup.add(goldTipCollar);
+
+          const bellMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 26, 26), goldMat);
+          bellMesh.position.set(hc.bellPos[0], hc.bellPos[1], hc.bellPos[2]);
+          bellMesh.castShadow = true;
+          hatGroup.add(bellMesh);
+
+          const bellSlot = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.035, 0.28),
+            leatherBlackMat
+          );
+          bellSlot.position.set(hc.bellPos[0], hc.bellPos[1] - 0.04, hc.bellPos[2]);
+          hatGroup.add(bellSlot);
+        });
+
+        const rightUpperArm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.24, 0.92, 20),
+          leatherRedMat
+        );
+        rightUpperArm.position.set(-1.02, 1.24, 0.26);
+        rightUpperArm.rotation.set(0.32, 0.15, 0.72);
+        jester.add(rightUpperArm);
+
+        const rightForeArm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.19, 0.21, 0.82, 20),
+          gloveMat
+        );
+        rightForeArm.position.set(-1.38, 1.66, 0.56);
+        rightForeArm.rotation.set(0.42, 0.2, 0.28);
+        jester.add(rightForeArm);
+
+        const rightCuff = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.29, 0.29, 0.34, 24),
+          goldMat
+        );
+        rightCuff.position.set(-1.32, 1.44, 0.46);
+        rightCuff.rotation.set(0.42, 0.2, 0.28);
+        jester.add(rightCuff);
+
+        const rightCuffBell = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), goldMat);
+        rightCuffBell.position.set(-1.54, 1.38, 0.52);
+        jester.add(rightCuffBell);
+
+        const rightPalm = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 20), gloveMat);
+        rightPalm.position.set(-1.46, 2.04, 0.74);
+        jester.add(rightPalm);
+
+        for (let f = 0; f < 4; f++) {
+          const finger = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.055, 0.062, 0.26, 12),
+            gloveMat
+          );
+          finger.position.set(-1.62 + f * 0.08, 2.18, 0.78);
+          finger.rotation.z = 0.22 - f * 0.06;
+          jester.add(finger);
+        }
+
+        const fourAces = [
+          { label: 'A', suit: '♦', red: true,  x: -1.86, y: 2.34, z: 0.78, rotZ: 0.36 },
+          { label: 'A', suit: '♣', red: false, x: -1.65, y: 2.45, z: 0.81, rotZ: 0.18 },
+          { label: 'A', suit: '♥', red: true,  x: -1.44, y: 2.51, z: 0.84, rotZ: 0.02 },
+          { label: 'A', suit: '♠', red: false, x: -1.23, y: 2.43, z: 0.87, rotZ: -0.16 }
+        ];
+        fourAces.forEach((cd) => {
+          const cardFace = createJesterCardFaceTexture(cd.label, cd.suit, cd.red);
+          const cardMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.54, 0.80, 0.025),
+            new THREE.MeshBasicMaterial({ map: cardFace })
+          );
+          cardMesh.position.set(cd.x, cd.y, cd.z);
+          cardMesh.rotation.z = cd.rotZ;
+          jester.add(cardMesh);
+        });
+
+        const leftUpperArm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.24, 0.95, 20),
+          leatherBlackMat
+        );
+        leftUpperArm.position.set(1.04, 1.28, 0.28);
+        leftUpperArm.rotation.set(0.35, -0.15, -0.76);
+        jester.add(leftUpperArm);
+
+        const leftForeArm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.19, 0.21, 0.86, 20),
+          gloveMat
+        );
+        leftForeArm.position.set(1.42, 1.74, 0.62);
+        leftForeArm.rotation.set(0.45, -0.2, -0.24);
+        jester.add(leftForeArm);
+
+        const leftCuff = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.29, 0.29, 0.34, 24),
+          goldMat
+        );
+        leftCuff.position.set(1.36, 1.5, 0.5);
+        leftCuff.rotation.set(0.45, -0.2, -0.24);
+        jester.add(leftCuff);
+
+        const leftCuffBell = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), goldMat);
+        leftCuffBell.position.set(1.58, 1.44, 0.56);
+        jester.add(leftCuffBell);
+
+        const leftPalm = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 20), gloveMat);
+        leftPalm.position.set(1.52, 2.16, 0.82);
+        jester.add(leftPalm);
+
+        for (let lf = 0; lf < 4; lf++) {
+          const lFinger = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.055, 0.062, 0.28, 12),
+            gloveMat
+          );
+          lFinger.position.set(1.38 + lf * 0.085, 2.34, 0.86);
+          lFinger.rotation.z = -0.2 + lf * 0.07;
+          jester.add(lFinger);
+        }
+
+        return jester;
+      }
+
+      function buildLuckyCharmEmblem(goldMat, rubyMat) {
+        const charm = new THREE.Group();
+
+        const horseshoe = new THREE.Mesh(
+          new THREE.TorusGeometry(0.34, 0.075, 16, 36, Math.PI * 1.25),
+          goldMat
+        );
+        horseshoe.rotation.z = Math.PI * 0.875;
+        charm.add(horseshoe);
+
+        [-0.24, 0.24].forEach((tipX) => {
+          const rubyTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), rubyMat);
+          rubyTip.position.set(tipX, -0.24, 0.02);
+          charm.add(rubyTip);
+        });
+
+        luckyStarMesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.16, 0),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        luckyStarMesh.position.set(0, 0.04, 0.06);
+        charm.add(luckyStarMesh);
+
+        return charm;
+      }
+
+      // تهيئة المشهد ثلاثي الأبعاد
+      function initThreeScene() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x030712);
+        scene.fog = new THREE.FogExp2(0x040917, 0.02);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+        camera.position.set(0, 2.15, 13.8);
+        camera.lookAt(0, 0.55, -1.6);
+
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.22;
+
+        const ambientLight = new THREE.AmbientLight(0xdbeafe, 1.15);
+        scene.add(ambientLight);
+
+        const backdropGroup = new THREE.Group();
+        backdropGroup.position.set(0, 4.2, -13.5);
+        scene.add(backdropGroup);
+
+        defaultBackdropTex = createBackdropTexture();
+        farBackdropWall = new THREE.Mesh(
+          new THREE.PlaneGeometry(34, 18),
+          new THREE.MeshBasicMaterial({ map: defaultBackdropTex })
+        );
+        backdropGroup.add(farBackdropWall);
+
+        const keyLight = new THREE.DirectionalLight(0xf0f9ff, 2.05);
+        keyLight.position.set(4.2, 8.8, 7.8);
+        keyLight.castShadow = true;
+        scene.add(keyLight);
+
+        const rimPurpleLight = new THREE.PointLight(0x38bdf8, 1.65, 22);
+        rimPurpleLight.position.set(-5.5, 4.5, -4.5);
+        scene.add(rimPurpleLight);
+
+        const warmGoldFill = new THREE.PointLight(0xffb703, 1.85, 20);
+        warmGoldFill.position.set(4.5, 2.2, 5.8);
+        scene.add(warmGoldFill);
+
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xffca3a,
+          metalness: 0.88,
+          roughness: 0.15,
+          emissive: 0x422402,
+          emissiveIntensity: 0.28
+        });
+
+        const rubyMat = new THREE.MeshStandardMaterial({
+          color: 0xdc142c,
+          metalness: 0.28,
+          roughness: 0.2,
+          emissive: 0x4a040d,
+          emissiveIntensity: 0.38
+        });
+
+        const drumJokerMat = new THREE.MeshStandardMaterial({
+          map: createJokerDrumWrapTexture(),
+          metalness: 0.15,
+          roughness: 0.35
+        });
+
+        floorMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.65, 5.9, 0.28, 72),
+          new THREE.MeshStandardMaterial({
+            map: createFloorTexture(),
+            metalness: 0.42,
+            roughness: 0.28
+          })
+        );
+        floorMesh.position.set(0, -1.68, -2.45);
+        floorMesh.receiveShadow = true;
+        scene.add(floorMesh);
+
+        const floorGoldTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(5.76, 0.065, 16, 80),
+          goldMat
+        );
+        floorGoldTrim.rotation.x = Math.PI / 2;
+        floorGoldTrim.position.set(0, -1.55, -2.45);
+        scene.add(floorGoldTrim);
+
+        machineRoot = new THREE.Group();
+        machineRoot.position.set(0, -0.05, -2.45);
+        machineRoot.scale.setScalar(0.74);
+        scene.add(machineRoot);
+
+        backEnsembleGroup = new THREE.Group();
+        backEnsembleGroup.position.set(0, 1.45, -2.15);
+        backEnsembleGroup.scale.setScalar(1.06);
+        machineRoot.add(backEnsembleGroup);
+
+        jesterBackGroup = buildJesterCharacter(goldMat, rubyMat);
+        jesterBackGroup.position.set(0, 0.42, 0.12);
+        jesterBackGroup.scale.setScalar(1.08);
+        backEnsembleGroup.add(jesterBackGroup);
+
+        const backCrownHalo = new THREE.Mesh(
+          new THREE.TorusGeometry(2.15, 0.045, 16, 64),
+          goldMat
+        );
+        backCrownHalo.position.set(0, 1.35, -0.35);
+        backEnsembleGroup.add(backCrownHalo);
+
+        const backRubyOrb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.32, 0),
+          rubyMat
+        );
+        backRubyOrb.position.set(0, 3.65, -0.15);
+        backEnsembleGroup.add(backRubyOrb);
+
+        const cabinetBody = new THREE.Mesh(
+          new THREE.BoxGeometry(3.72, 2.62, 1.52),
+          goldMat
+        );
+        cabinetBody.position.set(0, -0.05, 0);
+        cabinetBody.castShadow = true;
+        machineRoot.add(cabinetBody);
+
+        const frontArtTex = createJesterArtTexture('front');
+        const frontArtPanel = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.48, 2.32),
+          new THREE.MeshBasicMaterial({ map: frontArtTex })
+        );
+        frontArtPanel.position.set(0, -0.05, 0.775);
+        machineRoot.add(frontArtPanel);
+
+        const sideArtTex = createJesterArtTexture('side');
+        const rightSidePanel = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.36, 2.24),
+          new THREE.MeshBasicMaterial({ map: sideArtTex })
+        );
+        rightSidePanel.rotation.y = Math.PI / 2;
+        rightSidePanel.position.set(1.875, -0.05, 0);
+        machineRoot.add(rightSidePanel);
+
+        const leftSidePanel = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.36, 2.24),
+          new THREE.MeshBasicMaterial({ map: sideArtTex })
+        );
+        leftSidePanel.rotation.y = -Math.PI / 2;
+        leftSidePanel.position.set(-1.875, -0.05, 0);
+        machineRoot.add(leftSidePanel);
+
+        const backArtPanel = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.48, 2.32),
+          new THREE.MeshBasicMaterial({ map: sideArtTex })
+        );
+        backArtPanel.rotation.y = Math.PI;
+        backArtPanel.position.set(0, -0.05, -0.775);
+        machineRoot.add(backArtPanel);
+
+        const archShape = new THREE.Shape();
+        archShape.moveTo(-1.82, 0.92);
+        archShape.quadraticCurveTo(0, 1.48, 1.82, 0.92);
+        archShape.lineTo(1.82, 2.02);
+        archShape.quadraticCurveTo(0, 2.58, -1.82, 2.02);
+        archShape.closePath();
+
+        const topArchGold = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(archShape, {
+            depth: 0.95,
+            bevelEnabled: true,
+            bevelThickness: 0.08,
+            bevelSize: 0.08,
+            bevelSegments: 4
+          }),
+          goldMat
+        );
+        topArchGold.position.set(0, -0.05, -0.16);
+        topArchGold.castShadow = true;
+        machineRoot.add(topArchGold);
+
+        const reelWindowFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(3.32, 1.48, 0.14),
+          goldMat
+        );
+        reelWindowFrame.position.set(0, -0.22, 0.78);
+        machineRoot.add(reelWindowFrame);
+
+        const reelWindowCutout = new THREE.Mesh(
+          new THREE.BoxGeometry(3.08, 1.28, 0.16),
+          new THREE.MeshBasicMaterial({ color: 0x18060a })
+        );
+        reelWindowCutout.position.set(0, -0.22, 0.79);
+        machineRoot.add(reelWindowCutout);
+
+        [-0.51, 0.51].forEach((divX) => {
+          const divider = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.062, 0.062, 1.44, 20),
+            goldMat
+          );
+          divider.position.set(divX, -0.22, 0.9);
+          machineRoot.add(divider);
+        });
+
+        const crownGroup = new THREE.Group();
+        crownGroup.position.set(0, 2.54, 0.35);
+        crownGroup.scale.setScalar(1.18);
+        machineRoot.add(crownGroup);
+
+        const crownBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.74, 0.26, 28),
+          goldMat
+        );
+        crownGroup.add(crownBase);
+
+        for (let i = 0; i < 7; i++) {
+          const ang = ((i - 3) / 3) * 0.95;
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 12), goldMat);
+          spike.position.set(Math.sin(ang) * 0.62, 0.31, Math.cos(ang) * 0.62);
+          spike.rotation.z = -Math.sin(ang) * 0.35;
+          crownGroup.add(spike);
+
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), rubyMat);
+          gem.position.set(Math.sin(ang) * 0.72, 0.02, Math.cos(ang) * 0.72);
+          crownGroup.add(gem);
+        }
+
+        crownFantasyDots = [];
+        const fantasyColors = [0x67e8f9, 0xf0abfc, 0xfde047, 0x38bdf8, 0xf472b6, 0xa78bfa, 0x34d399];
+        for (let d = 0; d < 7; d++) {
+          const arcT = (d / 6) * 2 - 1;
+          const dotColor = fantasyColors[d % fantasyColors.length];
+          const dotMat = new THREE.MeshBasicMaterial({ color: dotColor });
+          const dotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), dotMat);
+          const baseX = arcT * 0.68;
+          const baseY = 0.66 + (1 - arcT * arcT) * 0.24;
+          const baseZ = 0.14 + (1 - arcT * arcT) * 0.12;
+          dotMesh.position.set(baseX, baseY, baseZ);
+
+          const haloMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 14, 14),
+            new THREE.MeshBasicMaterial({
+              color: dotColor,
+              transparent: true,
+              opacity: 0.35
+            })
+          );
+          dotMesh.add(haloMesh);
+
+          crownGroup.add(dotMesh);
+          crownFantasyDots.push({
+            mesh: dotMesh,
+            baseY: baseY,
+            phase: d * 0.85
+          });
+        }
+
+        luckyCharmGroup = buildLuckyCharmEmblem(goldMat, rubyMat);
+        luckyCharmGroup.position.set(-1.52, 2.52, 0.52);
+        machineRoot.add(luckyCharmGroup);
+
+        canopy3DGroup = new THREE.Group();
+        canopy3DGroup.position.set(0, 1.94, 1.48);
+        canopy3DGroup.rotation.x = -0.28;
+        canopy3DGroup.scale.set(1.14, 1.18, 1.48);
+        machineRoot.add(canopy3DGroup);
+
+        const awningMat = new THREE.MeshStandardMaterial({
+          color: 0xb01857,
+          metalness: 0.28,
+          roughness: 0.36
+        });
+
+        const canopySlope = new THREE.Mesh(
+          new THREE.BoxGeometry(3.56, 0.14, 1.02),
+          awningMat
+        );
+        canopySlope.position.set(0, 0.08, -0.32);
+        canopySlope.rotation.x = 0.26;
+        canopy3DGroup.add(canopySlope);
+
+        const canopyTopTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(3.66, 0.12, 0.18),
+          goldMat
+        );
+        canopyTopTrim.position.set(0, 0.22, -0.78);
+        canopy3DGroup.add(canopyTopTrim);
+
+        const canopyFrontLip = new THREE.Mesh(
+          new THREE.BoxGeometry(3.56, 0.11, 0.14),
+          goldMat
+        );
+        canopyFrontLip.position.set(0, -0.02, 0.14);
+        canopy3DGroup.add(canopyFrontLip);
+
+        for (let s = 0; s < 10; s++) {
+          const frac = (s + 0.5) / 10;
+          const sx = -1.56 + frac * 3.12;
+          const scallop = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.16, 0.11, 16),
+            s % 2 === 0 ? awningMat : goldMat
+          );
+          scallop.position.set(sx, -0.03, 0.18);
+          canopy3DGroup.add(scallop);
+
+          const canopyLamp = new THREE.Mesh(
+            new THREE.SphereGeometry(0.045, 10, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfff5b8 })
+          );
+          canopyLamp.position.set(sx, 0.06, 0.22);
+          canopy3DGroup.add(canopyLamp);
+        }
+
+        const titleBanner = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.32, 0.78),
+          new THREE.MeshBasicMaterial({
+            map: createFantasyTitleTexture(),
+            transparent: true,
+            side: THREE.DoubleSide
+          })
+        );
+        titleBanner.position.set(0, 0.22, 0.26);
+        canopy3DGroup.add(titleBanner);
+
+        const purpleStripMat = new THREE.MeshStandardMaterial({
+          color: 0x7e22ce,
+          metalness: 0.45,
+          roughness: 0.25,
+          emissive: 0x3b0764,
+          emissiveIntensity: 0.35
+        });
+
+        const easyWinsYellowBar = new THREE.Mesh(
+          new THREE.BoxGeometry(2.72, 0.34, 0.09),
+          [
+            purpleStripMat,
+            purpleStripMat,
+            purpleStripMat,
+            purpleStripMat,
+            new THREE.MeshBasicMaterial({ map: createEasyWinsYellowBannerTexture(), transparent: true, opacity: 1 }),
+            purpleStripMat
+          ]
+        );
+        easyWinsYellowBar.position.set(0, -0.34, -0.34);
+        easyWinsYellowBar.rotation.x = 0.22;
+        canopy3DGroup.add(easyWinsYellowBar);
+
+        purpleStripDots = [];
+        const stripLightColors = [0xf5d0fe, 0x67e8f9, 0xfef08a, 0xe879f9];
+        for (let p = 0; p < 8; p++) {
+          const frac = (p + 0.5) / 8;
+          const px = -1.22 + frac * 2.44;
+          const pColor = stripLightColors[p % stripLightColors.length];
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.038, 12, 12),
+            new THREE.MeshBasicMaterial({ color: pColor })
+          );
+          dot.position.set(px, -0.34, -0.285);
+          dot.rotation.x = 0.22;
+          canopy3DGroup.add(dot);
+          purpleStripDots.push({ mesh: dot, phase: p * 0.8 });
+        }
+
+        const lampSocket = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.11, 0.1, 16),
+          goldMat
+        );
+        lampSocket.position.set(0, -0.06, -0.08);
+        canopy3DGroup.add(lampSocket);
+
+        const lampShade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.18, 20, 1, true),
+          goldMat
+        );
+        lampShade.position.set(0, -0.14, -0.08);
+        canopy3DGroup.add(lampShade);
+
+        canopyLampBulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.115, 18, 18),
+          new THREE.MeshBasicMaterial({ color: 0xfff066 })
+        );
+        canopyLampBulb.position.set(0, -0.21, -0.08);
+        canopy3DGroup.add(canopyLampBulb);
+
+        canopyLampGlow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 18, 18),
+          new THREE.MeshBasicMaterial({
+            color: 0xffd000,
+            transparent: true,
+            opacity: 0.34
+          })
+        );
+        canopyLampBulb.add(canopyLampGlow);
+
+        canopyLampLight = new THREE.PointLight(0xffcf00, 1.35, 3.2, 1.8);
+        canopyLampLight.position.set(0, -0.24, -0.04);
+        canopy3DGroup.add(canopyLampLight);
+
+        const taCircleGroup = new THREE.Group();
+        taCircleGroup.position.set(1.52, 2.52, 0.52);
+        machineRoot.add(taCircleGroup);
+
+        const taCircleRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.46, 0.055, 16, 40),
+          goldMat
+        );
+        taCircleGroup.add(taCircleRim);
+
+        const taCircleDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.44, 40),
+          new THREE.MeshBasicMaterial({
+            map: createLetterTaCircleTexture(),
+            side: THREE.DoubleSide
+          })
+        );
+        taCircleDisc.position.z = 0.02;
+        taCircleGroup.add(taCircleDisc);
+
+        sideCrownBulbs = [];
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff7b8 });
+        for (let b = 0; b < 22; b++) {
+          const tPos = b / 21;
+          const bx = -1.72 + tPos * 3.44;
+          const by = 1.88 + Math.sin(tPos * Math.PI) * 0.34;
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), bulbMat);
+          bulb.position.set(bx, by, 0.88);
+          machineRoot.add(bulb);
+          sideCrownBulbs.push(bulb);
+        }
+
+        // إعداد البكرات الثلاث مع 10 خانات للجوائز المحددة مرسومة مباشرة على الرولو
+        reels = [];
+        const reelXPositions = [-1.02, 0, 1.02];
+        const numStops = PRIZE_ITEMS.length;
+        const stepAngle = (Math.PI * 2) / numStops;
+        const prizeTextures = PRIZE_ITEMS.map((item) => createPrizeReelFaceTexture(item));
+
+        reelXPositions.forEach((rx) => {
+          const reelPivot = new THREE.Group();
+          reelPivot.position.set(rx, -0.22, -0.08);
+          machineRoot.add(reelPivot);
+
+          const drum = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.12, 1.12, 0.94, 48),
+            drumJokerMat
+          );
+          drum.rotation.z = Math.PI / 2;
+          reelPivot.add(drum);
+
+          const drumRadius = 1.14;
+          for (let s = 0; s < numStops; s++) {
+            const symMesh = buildReelSymbolMesh();
+            const badgePlate = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.84, 0.62),
+              new THREE.MeshBasicMaterial({ map: prizeTextures[s], transparent: true, depthWrite: false })
+            );
+            badgePlate.position.set(0, 0, 0);
+            symMesh.add(badgePlate);
+
+            const ang = s * stepAngle;
+            symMesh.position.set(0, Math.sin(ang) * drumRadius, Math.cos(ang) * drumRadius);
+            symMesh.rotation.x = -ang;
+            reelPivot.add(symMesh);
+          }
+
+          reels.push({
+            pivot: reelPivot,
+            speed: 0,
+            targetAngle: 0,
+            isSpinning: false,
+            stepAngle: stepAngle,
+            numStops: numStops
+          });
+        });
+
+        // خط النتيجة المتقطع ------ عند اكتمال الدورة
+        paylineGroup = new THREE.Group();
+        paylineGroup.position.set(0, -0.22, 1.16);
+        paylineGroup.visible = false;
+        const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const dashCount = 13;
+        const totalSpan = 3.06;
+        const dashStep = totalSpan / dashCount;
+        for (let d = 0; d < dashCount; d++) {
+          const dx = -totalSpan / 2 + dashStep * (d + 0.5);
+          const dashSeg = new THREE.Mesh(
+            new THREE.BoxGeometry(dashStep * 0.56, 0.055, 0.025),
+            dashMat
+          );
+          dashSeg.position.set(dx, 0, 0);
+          paylineGroup.add(dashSeg);
+        }
+        machineRoot.add(paylineGroup);
+
+        pullLeverGroup = new THREE.Group();
+        pullLeverGroup.position.set(2.04, -0.25, 0.12);
+        machineRoot.add(pullLeverGroup);
+
+        const leverMount = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.36, 0.28, 24),
+          goldMat
+        );
+        leverMount.rotation.z = Math.PI / 2;
+        pullLeverGroup.add(leverMount);
+
+        const leverShaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.075, 0.095, 1.48, 16),
+          goldMat
+        );
+        leverShaft.position.set(0.14, 0.72, 0);
+        pullLeverGroup.add(leverShaft);
+
+        const leverKnob = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 24, 24),
+          rubyMat
+        );
+        leverKnob.position.set(0.14, 1.48, 0);
+        pullLeverGroup.add(leverKnob);
+
+        const cardDefs = [
+          { rank: 'A', sym: '♠', col: '#fbbf24', rotZ: 0.34, x: -3.28, y: 0.92, z: -0.35 },
+          { rank: 'K', sym: '♥', col: '#ef4444', rotZ: 0.22, x: -2.92, y: 1.05, z: -0.22 },
+          { rank: 'Q', sym: '♣', col: '#f8fafc', rotZ: 0.11, x: -2.55, y: 1.12, z: -0.10 },
+          { rank: 'J', sym: '♦', col: '#ef4444', rotZ: -0.02, x: -2.18, y: 1.08, z: 0.04 }
+        ];
+        cardDefs.forEach((cDef) => {
+          const cardMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.88, 1.24, 0.03),
+            new THREE.MeshBasicMaterial({ map: createPlayingCardTexture(cDef.rank, cDef.sym, cDef.col) })
+          );
+          cardMesh.position.set(cDef.x, cDef.y, cDef.z);
+          cardMesh.rotation.z = cDef.rotZ;
+          machineRoot.add(cardMesh);
+        });
+
+        const blackGoldRim = createChipRimTexture('#111318', '#f5c431');
+        const redWhiteRim = createChipRimTexture('#dc1e2a', '#ffffff');
+        const blackGoldFace = createPokerChipFaceTexture('#111318', '#f5c431', '♠');
+        const redWhiteFace = createPokerChipFaceTexture('#dc1e2a', '#ffffff', '♥');
+
+        const blackRimMat = new THREE.MeshBasicMaterial({ map: blackGoldRim });
+        const blackFaceMat = new THREE.MeshBasicMaterial({ map: blackGoldFace });
+        const redRimMat = new THREE.MeshBasicMaterial({ map: redWhiteRim });
+        const redFaceMat = new THREE.MeshBasicMaterial({ map: redWhiteFace });
+
+        for (let i = 0; i < 14; i++) {
+          const chip = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.56, 0.56, 0.135, 40),
+            [blackRimMat, blackFaceMat, blackFaceMat]
+          );
+          chip.position.set(-3.35, -1.46 + i * 0.138, 0.85);
+          chip.castShadow = true;
+          machineRoot.add(chip);
+        }
+
+        for (let i = 0; i < 10; i++) {
+          const chip = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.54, 0.54, 0.135, 40),
+            [redRimMat, redFaceMat, redFaceMat]
+          );
+          chip.position.set(-2.45, -1.46 + i * 0.138, 1.18);
+          chip.castShadow = true;
+          machineRoot.add(chip);
+        }
+
+        const heroChip = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.84, 0.84, 0.19, 44),
+          [blackRimMat, blackFaceMat, blackFaceMat]
+        );
+        heroChip.position.set(-1.68, -0.92, 1.75);
+        heroChip.rotation.set(1.14, 0.22, -0.16);
+        heroChip.castShadow = true;
+        machineRoot.add(heroChip);
+
+        const scatteredChips = [
+          { x: -0.92, y: -1.45, z: 1.82, rx: 0, ry: 0.35, rz: 0, mat: [blackRimMat, blackFaceMat, blackFaceMat], r: 0.44 },
+          { x: -0.92, y: -1.31, z: 1.82, rx: 0, ry: 0.55, rz: 0, mat: [blackRimMat, blackFaceMat, blackFaceMat], r: 0.44 },
+          { x: -0.92, y: -1.17, z: 1.82, rx: 0, ry: 0.75, rz: 0, mat: [blackRimMat, blackFaceMat, blackFaceMat], r: 0.44 },
+          { x: -4.05, y: -1.45, z: 1.38, rx: 0, ry: 0.2, rz: 0, mat: [redRimMat, redFaceMat, redFaceMat], r: 0.44 },
+          { x: 2.82, y: -1.45, z: 1.28, rx: 0, ry: -0.3, rz: 0, mat: [redRimMat, redFaceMat, redFaceMat], r: 0.45 }
+        ];
+        scatteredChips.forEach((sc) => {
+          const sChip = new THREE.Mesh(
+            new THREE.CylinderGeometry(sc.r, sc.r, 0.135, 36),
+            sc.mat
+          );
+          sChip.position.set(sc.x, sc.y, sc.z);
+          sChip.rotation.set(sc.rx, sc.ry, sc.rz);
+          sChip.castShadow = true;
+          machineRoot.add(sChip);
+        });
+
+        rouletteWheelGroup = new THREE.Group();
+        rouletteWheelGroup.position.set(2.92, -0.35, -0.45);
+        rouletteWheelGroup.rotation.set(0.55, -0.32, 0.28);
+        machineRoot.add(rouletteWheelGroup);
+
+        const rouletteDish = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.38, 1.24, 0.24, 48),
+          new THREE.MeshBasicMaterial({ map: createRouletteTexture() })
+        );
+        rouletteWheelGroup.add(rouletteDish);
+
+        const rouletteSpinner = new THREE.Mesh(
+          new THREE.ConeGeometry(0.22, 0.62, 16),
+          goldMat
+        );
+        rouletteSpinner.position.y = 0.34;
+        rouletteWheelGroup.add(rouletteSpinner);
+
+        const diceMaterials = [1, 6, 2, 5, 3, 4].map(
+          (n) => new THREE.MeshBasicMaterial({ map: createDiceFaceTexture(n) })
+        );
+
+        redDiceGroup = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.82, 0.82), diceMaterials);
+        redDiceGroup.position.set(1.36, -1.04, 1.88);
+        redDiceGroup.rotation.set(0.32, 0.58, 0.16);
+        machineRoot.add(redDiceGroup);
+
+        secondDiceGroup = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.76, 0.76), diceMaterials);
+        secondDiceGroup.position.set(2.18, -0.96, 1.62);
+        secondDiceGroup.rotation.set(-0.34, -0.52, 0.24);
+        machineRoot.add(secondDiceGroup);
+
+        floatingCoins = [];
+        const realisticCoinFaceMat = new THREE.MeshStandardMaterial({
+          map: createRealisticCoinFaceTexture(),
+          metalness: 0.88,
+          roughness: 0.2
+        });
+        const realisticCoinRimMat = new THREE.MeshStandardMaterial({
+          map: createRealisticCoinRimTexture(),
+          metalness: 0.92,
+          roughness: 0.18
+        });
+
+        for (let c = 0; c < 10; c++) {
+          const coin = buildRealisticCoinMesh(realisticCoinFaceMat, realisticCoinRimMat);
+          const ang = (c / 10) * Math.PI * 2;
+          const rad = 3.5 + (c % 3) * 0.45;
+          coin.position.set(Math.cos(ang) * rad, 0.4 + (c % 4) * 0.55, Math.sin(ang) * rad - 0.8);
+          coin.rotation.set(0, ang, 0);
+          machineRoot.add(coin);
+          floatingCoins.push({ mesh: coin, baseY: coin.position.y, phase: c * 0.7 });
+        }
+
+        snowFlakeTexture = createSnowFlakeTexture();
+        const snowCount = 1650;
+        const snowGeo = new THREE.BufferGeometry();
+        const snowPos = new Float32Array(snowCount * 3);
+        const snowSizes = new Float32Array(snowCount);
+        winterSnowVelocities = new Float32Array(snowCount * 4);
+        for (let i = 0; i < snowCount; i++) {
+          const isForeground = i % 4 === 0;
+          snowPos[i * 3] = (Math.random() - 0.5) * 24;
+          snowPos[i * 3 + 1] = Math.random() * 11 - 1.2;
+          snowPos[i * 3 + 2] = isForeground ? (1.2 + Math.random() * 6.5) : (-1.5 - Math.random() * 13);
+          snowSizes[i] = isForeground ? (0.24 + Math.random() * 0.18) : (0.1 + Math.random() * 0.14);
+          winterSnowVelocities[i * 4] = isForeground ? (0.062 + Math.random() * 0.055) : (0.03 + Math.random() * 0.048);
+          winterSnowVelocities[i * 4 + 1] = Math.random() * Math.PI * 2;
+          winterSnowVelocities[i * 4 + 2] = 0.016 + Math.random() * 0.03;
+          winterSnowVelocities[i * 4 + 3] = -0.01 + (Math.random() - 0.5) * 0.012;
+        }
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+        snowGeo.setAttribute('size', new THREE.BufferAttribute(snowSizes, 1));
+        winterSnowPoints = new THREE.Points(
+          snowGeo,
+          new THREE.PointsMaterial({
+            color: 0xffffff,
+            map: snowFlakeTexture,
+            size: 0.24,
+            transparent: true,
+            opacity: 0.96,
+            depthWrite: false
+          })
+        );
+        scene.add(winterSnowPoints);
+
+        const sparkGeo = new THREE.BufferGeometry();
+        const sparkCount = 90;
+        const sparkPos = new Float32Array(sparkCount * 3);
+        for (let i = 0; i < sparkCount; i++) {
+          sparkPos[i * 3] = (Math.random() - 0.5) * 11;
+          sparkPos[i * 3 + 1] = Math.random() * 5 - 1.2;
+          sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 8;
+        }
+        sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+        ambientSparkles = new THREE.Points(
+          sparkGeo,
+          new THREE.PointsMaterial({ color: 0xffe484, size: 0.075, transparent: true, opacity: 0.85 })
+        );
+        scene.add(ambientSparkles);
+      }
+
+      // تحديث نبضة الإضاءة المرتبطة بـ three.tsl.js
+      function updateTslLightingPulse(t) {
+        if (tslPulseBoost > 0) {
+          tslPulseBoost = Math.max(0, tslPulseBoost - 0.03);
+        }
+        const tslWave = 0.5 + 0.5 * Math.sin(t * 3.6);
+        if (canopyLampLight) {
+          canopyLampLight.intensity = 1.15 + tslWave * 0.35 + tslPulseBoost * 0.45;
+        }
+      }
+
+      // تشغيل مؤثر صوتي بسيط عبر Web Audio API
+      function playTone(freq, duration, type) {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch (err) {
+          // تجاهل قيود الصوت في المتصفح
+        }
+      }
+
+      // تسجيل الحساب في Firebase وضمان عدم تكرار الرمز السري لنفس الحساب
+      async function ensureFirebaseUser() {
+        if (!fbAuth) return null;
+        if (fbAuth.currentUser) {
+          state.currentUser = fbAuth.currentUser;
+          return fbAuth.currentUser;
+        }
+        const cred = await fbAuth.signInAnonymously();
+        state.currentUser = cred.user;
+        return cred.user;
+      }
+
+      // التحقق من الرمز السري في قاعدة بيانات Firebase
+      async function verifySecretCodeInFirebase() {
+        const rawCode = (secretCodeInput.value || '').trim().toUpperCase();
+        if (!rawCode) {
+          showToast('يرجى إدخال الرمز السري أولاً');
+          return;
+        }
+        if (!fbDb) {
+          showToast('تعذر الاتصال بـ Firebase');
+          return;
+        }
+
+        verifyCodeBtn.disabled = true;
+        verifyCodeBtn.textContent = 'جاري التحقق...';
+
+        try {
+          const user = await ensureFirebaseUser();
+          const uid = user ? user.uid : 'guest_' + Date.now();
+
+          // فحص هل هذا الحساب استخدم رمزاً من قبل
+          const accountSnap = await fbDb.ref('accounts/' + uid).once('value');
+          const accountData = accountSnap.val();
+          if (accountData && accountData.usedCode) {
+            state.hasPlayedThisAccount = Boolean(accountData.played);
+            state.activeCode = accountData.usedCode;
+            state.hasUnlockedPlay = !state.hasPlayedThisAccount;
+            syncHud();
+            showToast('هذا الحساب استخدم الرمز السري مسبقاً ولا يمكن تكراره');
+            return;
+          }
+
+          // فحص الرمز السري في قاعدة البيانات
+          const codeRef = fbDb.ref('secret_codes/' + rawCode);
+          const codeSnap = await codeRef.once('value');
+          if (!codeSnap.exists()) {
+            showToast('الرمز السري غير صحيح!');
+            return;
+          }
+
+          const codeData = codeSnap.val();
+          if (codeData.used === true) {
+            showToast('هذا الرمز السري مستخدم مسبقاً!');
+            return;
+          }
+
+          // حجز الرمز السري وربطه بهذا الحساب لمرة واحدة فقط
+          await codeRef.update({
+            used: true,
+            usedBy: uid,
+            usedAt: Date.now()
+          });
+
+          await fbDb.ref('accounts/' + uid).set({
+            usedCode: rawCode,
+            played: false,
+            activatedAt: Date.now()
+          });
+
+          state.activeCode = rawCode;
+          state.hasUnlockedPlay = true;
+          state.hasPlayedThisAccount = false;
+          accessModal.classList.remove('open');
+          syncHud();
+          playTone(760, 0.25, 'sine');
+          showToast('تم تفعيل الرمز السري بنجاح! لديك دورة واحدة');
+        } catch (err) {
+          console.error(err);
+          showToast('حدث خطأ أثناء التحقق من الرمز في Firebase');
+        } finally {
+          verifyCodeBtn.disabled = false;
+          verifyCodeBtn.textContent = 'تفعيل الرمز السري';
+        }
+      }
+
+      // تسجيل دخول الأدمن عبر Firebase Auth
+      async function handleAdminSignIn() {
+        const email = (adminEmailInput.value || '').trim();
+        const pass = (adminPassInput.value || '').trim();
+        if (!email || !pass) {
+          showToast('أدخل البريد الإلكتروني وكلمة المرور للأدمن');
+          return;
+        }
+        if (!fbAuth) return;
+
+        try {
+          adminSigninBtn.disabled = true;
+          const cred = await fbAuth.signInWithEmailAndPassword(email, pass);
+          state.currentUser = cred.user;
+          state.isAdmin = true;
+          state.hasUnlockedPlay = true;
+          accessModal.classList.remove('open');
+          syncHud();
+          showToast('مرحباً بك في حساب الأدمن');
+        } catch (err) {
+          showToast('بيانات دخول الأدمن غير صحيحة');
+        } finally {
+          adminSigninBtn.disabled = false;
+        }
+      }
+
+      // إضافة رمز سري جديد في Firebase من لوحة الأدمن
+      async function createNewSecretCode() {
+        if (!state.isAdmin || !fbDb) return;
+        const inputEl = document.getElementById('new-secret-code-input');
+        const newCode = (inputEl.value || '').trim().toUpperCase();
+        if (!newCode) {
+          showToast('اكتب الرمز السري الجديد أولاً');
+          return;
+        }
+        try {
+          await fbDb.ref('secret_codes/' + newCode).set({
+            used: false,
+            createdAt: Date.now(),
+            createdBy: state.currentUser ? state.currentUser.uid : 'admin'
+          });
+          inputEl.value = '';
+          fbStatus.textContent = 'تم حفظ الرمز: ' + newCode;
+          showToast('تمت إضافة الرمز السري ' + newCode + ' بنجاح');
+        } catch (err) {
+          showToast('تعذر حفظ الرمز في Firebase');
+        }
+      }
+
+      // بدء دورة تدوير البكرات بنسبة ربح 50%
+      function triggerSpin() {
+        if (state.isSpinning) return;
+
+        if (!state.isAdmin && !state.hasUnlockedPlay) {
+          accessModal.classList.add('open');
+          showToast('الماكينة مقفلة — أدخل الرمز السري أولاً');
+          return;
+        }
+
+        if (!state.isAdmin && state.hasPlayedThisAccount) {
+          showToast('لقد استنفدت محاولتك الوحيدة لهذا الحساب');
+          return;
+        }
+
+        state.isSpinning = true;
+        leverPullAnim = 1;
+        tslPulseBoost = Math.min(1.6, tslPulseBoost + 0.8);
+        if (paylineGroup) paylineGroup.visible = false;
+        syncHud();
+        playTone(320, 0.18, 'sawtooth');
+
+        if (rouletteWheelGroup && rouletteWheelGroup.children[0]) {
+          rouletteWheelGroup.userData.boostSpin = 0.24;
+        }
+
+        // تحديد النتيجة بنسبة ربح 50% عشوائية حسب القالب
+        const isWinOutcome = Math.random() < 0.5;
+        let chosenStops = [0, 0, 0];
+        let outcomePrize = PRIZE_ITEMS[PRIZE_ITEMS.length - 1];
+
+        if (isWinOutcome) {
+          // اختيار إحدى خانات الربح التسع عشوائياً ومطابقتها على البكرات الثلاث
+          const winningIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+          const winIdx = winningIndices[Math.floor(Math.random() * winningIndices.length)];
+          chosenStops = [winIdx, winIdx, winIdx];
+          outcomePrize = PRIZE_ITEMS[winIdx];
+        } else {
+          // حالة الخسارة (حظ أوفر): عدم تطابق البكرات الثلاث
+          const s0 = Math.floor(Math.random() * PRIZE_ITEMS.length);
+          const s1 = (s0 + 1 + Math.floor(Math.random() * (PRIZE_ITEMS.length - 1))) % PRIZE_ITEMS.length;
+          const s2 = 9;
+          chosenStops = [s0, s1, s0 === s2 && s1 === s2 ? (s2 + 1) % PRIZE_ITEMS.length : s2];
+          outcomePrize = PRIZE_ITEMS[9];
+        }
+
+        reels.forEach((reel, idx) => {
+          reel.isSpinning = true;
+          reel.speed = 0.42 + idx * 0.06;
+          reel.pivot.rotation.x = reel.pivot.rotation.x % (Math.PI * 2);
+        });
+
+        setTimeout(() => {
+          reels.forEach((reel, idx) => {
+            setTimeout(async () => {
+              reel.isSpinning = false;
+              reel.pivot.rotation.x = chosenStops[idx] * reel.stepAngle;
+              playTone(520 + idx * 110, 0.12, 'triangle');
+
+              if (idx === reels.length - 1) {
+                state.isSpinning = false;
+                if (paylineGroup) paylineGroup.visible = true;
+
+                if (!state.isAdmin) {
+                  state.hasPlayedThisAccount = true;
+                  state.hasUnlockedPlay = false;
+                }
+
+                if (isWinOutcome && outcomePrize.isWin) {
+                  state.balance += outcomePrize.value;
+                  lastResultVal.textContent = 'ربح ' + outcomePrize.label;
+                  tslPulseBoost = 1.8;
+                  playTone(880, 0.4, 'sine');
+                  showToast('مبروك! تطابقت البكرات وربحت ' + outcomePrize.label);
+                } else {
+                  lastResultVal.textContent = 'حظ أوفر';
+                  playTone(220, 0.35, 'sawtooth');
+                  showToast('حظ أوفر! لم تتطابق الرموز');
+                }
+
+                // حفظ النتيجة وقفل الحساب نهائياً في Firebase
+                if (fbDb && state.currentUser && !state.isAdmin) {
+                  try {
+                    await fbDb.ref('accounts/' + state.currentUser.uid).update({
+                      played: true,
+                      resultLabel: outcomePrize.label,
+                      prizeValue: outcomePrize.value,
+                      playedAt: Date.now()
+                    });
+                  } catch (e) {
+                    console.error(e);
+                  }
+                }
+
+                syncHud();
+              }
+            }, idx * 280);
+          });
+        }, 950);
+      }
+
+      // حلقة التحريك المستمرة
+      function animateLoop(nowMs) {
+        requestAnimationFrame(animateLoop);
+        const t = (nowMs || 0) * 0.001;
+
+        if (machineRoot) {
+          state.currentRotY += (state.targetRotY - state.currentRotY) * 0.1;
+          machineRoot.rotation.y = state.currentRotY;
+        }
+
+        if (jesterBackGroup) {
+          jesterBackGroup.position.y = 0.42 + Math.sin(t * 2.1) * 0.045;
+          jesterBackGroup.rotation.z = Math.sin(t * 1.4) * 0.035;
+        }
+        if (backEnsembleGroup) {
+          backEnsembleGroup.position.y = 0.35 + Math.sin(t * 1.5) * 0.025;
+        }
+        if (canopy3DGroup) {
+          canopy3DGroup.position.y = 1.94 + Math.sin(t * 2.2) * 0.02;
+        }
+        if (canopyLampBulb) {
+          const pulseLamp = 0.94 + 0.1 * Math.sin(t * 5.2);
+          canopyLampBulb.scale.setScalar(pulseLamp);
+          if (canopyLampGlow) {
+            canopyLampGlow.material.opacity = 0.26 + 0.1 * Math.sin(t * 5.2);
+          }
+          if (canopyLampLight) {
+            canopyLampLight.intensity = 1.25 + 0.25 * Math.sin(t * 5.2);
+          }
+        }
+        if (luckyCharmGroup) {
+          luckyCharmGroup.rotation.z = Math.sin(t * 2.6) * 0.12;
+        }
+        purpleStripDots.forEach((item) => {
+          const s = 0.78 + 0.42 * Math.sin(t * 6.2 + item.phase);
+          item.mesh.scale.setScalar(s);
+        });
+        if (luckyStarMesh) {
+          luckyStarMesh.rotation.y += 0.04;
+          luckyStarMesh.rotation.x += 0.025;
+        }
+
+        if (pullLeverGroup && leverPullAnim > 0) {
+          pullLeverGroup.rotation.x = Math.sin(leverPullAnim * Math.PI) * 0.72;
+          leverPullAnim = Math.max(0, leverPullAnim - 0.045);
+        }
+
+        reels.forEach((reel) => {
+          if (reel.isSpinning) {
+            reel.pivot.rotation.x += reel.speed;
+          }
+        });
+
+        if (paylineGroup && paylineGroup.visible) {
+          const pulseScale = 1 + 0.15 * Math.sin(t * 9);
+          paylineGroup.scale.set(1, pulseScale, 1);
+        }
+
+        if (rouletteWheelGroup) {
+          const boost = rouletteWheelGroup.userData.boostSpin || 0;
+          rouletteWheelGroup.children[0].rotation.y += 0.018 + boost;
+          if (boost > 0) {
+            rouletteWheelGroup.userData.boostSpin = Math.max(0, boost - 0.0022);
+          }
+        }
+
+        if (redDiceGroup) {
+          redDiceGroup.rotation.y += 0.008;
+        }
+        if (secondDiceGroup) {
+          secondDiceGroup.position.y = -0.96 + Math.sin(t * 2.4) * 0.035;
+          secondDiceGroup.rotation.x -= 0.009;
+        }
+
+        floatingCoins.forEach((fc) => {
+          fc.mesh.position.y = fc.baseY + Math.sin(t * 2.2 + fc.phase) * 0.08;
+          fc.mesh.rotation.y += 0.032;
+        });
+
+        sideCrownBulbs.forEach((bulb, i) => {
+          const pulse = 0.8 + 0.35 * Math.sin(t * 6 + i * 0.5);
+          bulb.scale.setScalar(pulse);
+        });
+
+        crownFantasyDots.forEach((dot) => {
+          dot.mesh.position.y = dot.baseY + Math.sin(t * 3.4 + dot.phase) * 0.045;
+          const s = 0.88 + 0.28 * Math.sin(t * 4.5 + dot.phase);
+          dot.mesh.scale.setScalar(s);
+        });
+
+        if (winterSnowPoints && winterSnowVelocities) {
+          const posAttr = winterSnowPoints.geometry.getAttribute('position');
+          const count = posAttr.count;
+          const gust = Math.sin(t * 0.65) * 0.012;
+          for (let i = 0; i < count; i++) {
+            const fallSpeed = winterSnowVelocities[i * 4];
+            const phase = winterSnowVelocities[i * 4 + 1];
+            const swayAmp = winterSnowVelocities[i * 4 + 2];
+            const driftX = winterSnowVelocities[i * 4 + 3];
+
+            let x = posAttr.getX(i) + Math.cos(t * 1.45 + phase) * swayAmp + driftX + gust;
+            let y = posAttr.getY(i) - fallSpeed;
+            let z = posAttr.getZ(i) + Math.sin(t * 0.95 + phase) * 0.008;
+
+            if (y < -1.8) {
+              y = 8.8 + Math.random() * 1.4;
+              x = (Math.random() - 0.5) * 24;
+            }
+            if (x < -12) x = 12;
+            if (x > 12) x = -12;
+
+            posAttr.setXYZ(i, x, y, z);
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        if (ambientSparkles) {
+          ambientSparkles.rotation.y = t * 0.05;
+        }
+
+        updateTslLightingPulse(t);
+
+        if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+      }
+
+      // ضبط حجم الكانفاس عند تغيير أبعاد الشاشة
+      function handleResize() {
+        if (!renderer || !camera) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+
+      // التفاعل بالسحب والنقر على المسرح
+      function bindStageInteractions() {
+        stageContainer.addEventListener('pointerdown', (e) => {
+          state.isDragging = true;
+          state.pointerMoved = false;
+          state.lastPointerX = e.clientX;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!state.isDragging) return;
+          const dx = e.clientX - state.lastPointerX;
+          if (Math.abs(dx) > 3) state.pointerMoved = true;
+          state.lastPointerX = e.clientX;
+          state.targetRotY += dx * 0.0085;
+        });
+
+        window.addEventListener('pointerup', () => {
+          if (state.isDragging && !state.pointerMoved) {
+            triggerSpin();
+          }
+          state.isDragging = false;
+          state.targetRotY = 0;
+        });
+      }
+
+      // تطبيق الصور المخصصة وحفظها في Firebase للأدمن
+      function applyCustomImages() {
+        const loader = new THREE.TextureLoader();
+        if (state.customReelImage && reels.length > 0) {
+          loader.load(state.customReelImage, (tex) => {
+            reels.forEach((r) => {
+              if (r.pivot.children[0]) {
+                r.pivot.children[0].material.map = tex;
+                r.pivot.children[0].material.needsUpdate = true;
+              }
+            });
+          });
+        }
+        if (state.customFloorImage && floorMesh) {
+          loader.load(state.customFloorImage, (tex) => {
+            floorMesh.material.map = tex;
+            floorMesh.material.needsUpdate = true;
+          });
+        }
+        if (state.customBackdropImage && farBackdropWall) {
+          loader.load(state.customBackdropImage, (tex) => {
+            farBackdropWall.material.map = tex;
+            farBackdropWall.material.needsUpdate = true;
+          });
+        }
+      }
+
+      function saveThemeToFirebase(field, dataUrl) {
+        if (!state.isAdmin || !fbDb) return;
+        fbDb.ref('machine_theme/' + field).set(dataUrl).catch(() => {});
+      }
+
+      // ربط أزرار الواجهة والتحكم
+      function bindUiControls() {
+        openGateBtn.addEventListener('click', () => accessModal.classList.add('open'));
+        closeAccessBtn.addEventListener('click', () => accessModal.classList.remove('open'));
+        verifyCodeBtn.addEventListener('click', verifySecretCodeInFirebase);
+
+        toggleAdminLoginBtn.addEventListener('click', () => {
+          adminLoginForm.classList.toggle('hidden');
+        });
+        adminSigninBtn.addEventListener('click', handleAdminSignIn);
+        adminSignoutBtn.addEventListener('click', async () => {
+          if (fbAuth) await fbAuth.signOut();
+          state.isAdmin = false;
+          state.hasUnlockedPlay = false;
+          syncHud();
+          showToast('تم تسجيل الخروج من حساب الأدمن');
+        });
+
+        document.getElementById('create-code-btn').addEventListener('click', createNewSecretCode);
+
+        if (fullscreenBtn) {
+          fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+              document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+              document.exitFullscreen().catch(() => {});
+            }
+          });
+        }
+
+        spinBtn.addEventListener('click', triggerSpin);
+
+        soundBtn.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          syncHud();
+          showToast(state.soundEnabled ? 'تم تفعيل الصوت' : 'تم كتم الصوت');
+        });
+
+        helpBtn.addEventListener('click', () => helpModal.classList.add('open'));
+        closeHelpBtn.addEventListener('click', () => helpModal.classList.remove('open'));
+        okHelpBtn.addEventListener('click', () => helpModal.classList.remove('open'));
+
+        settingsBtn.addEventListener('click', () => {
+          if (!state.isAdmin) return;
+          customizeDrawer.classList.toggle('hidden');
+        });
+
+        document.getElementById('reel-img-input').addEventListener('change', (e) => {
+          if (!state.isAdmin) return;
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.customReelImage = String(ev.target.result || '');
+            saveThemeToFirebase('reelImage', state.customReelImage);
+            applyCustomImages();
+            showToast('تم تطبيق الصورة على البكرات');
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById('floor-img-input').addEventListener('change', (e) => {
+          if (!state.isAdmin) return;
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.customFloorImage = String(ev.target.result || '');
+            saveThemeToFirebase('floorImage', state.customFloorImage);
+            applyCustomImages();
+            showToast('تم تطبيق الصورة على الأرضية');
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById('delete-img-btn').addEventListener('click', () => {
+          if (!state.isAdmin) return;
+          state.customReelImage = '';
+          state.customFloorImage = '';
+          state.customBackdropImage = '';
+          if (fbDb) fbDb.ref('machine_theme').remove().catch(() => {});
+          if (reels.length > 0) {
+            const defaultDrumTex = createJokerDrumWrapTexture();
+            reels.forEach((r) => {
+              if (r.pivot.children[0]) {
+                r.pivot.children[0].material.map = defaultDrumTex;
+                r.pivot.children[0].material.needsUpdate = true;
+              }
+            });
+          }
+          if (floorMesh) {
+            floorMesh.material.map = createFloorTexture();
+            floorMesh.material.needsUpdate = true;
+          }
+          if (farBackdropWall && defaultBackdropTex) {
+            farBackdropWall.material.map = defaultBackdropTex;
+            farBackdropWall.material.needsUpdate = true;
+          }
+          showToast('تم استعادة الصور الأصلية');
+        });
+
+        document.getElementById('share-link-btn').addEventListener('click', () => {
+          const tempInput = document.createElement('input');
+          tempInput.value = window.location.href;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          try {
+            document.execCommand('copy');
+          } catch (err) {}
+          document.body.removeChild(tempInput);
+          showToast('تم نسخ رابط المشاركة');
+        });
+      }
+
+      // الاستماع لحالة الحساب والصور المحفوظة في Firebase عند التحميل
+      function initFirebaseSync() {
+        if (!fbAuth || !fbDb) return;
+
+        fbDb.ref('machine_theme').on('value', (snap) => {
+          const theme = snap.val();
+          if (!theme) return;
+          if (theme.reelImage) state.customReelImage = theme.reelImage;
+          if (theme.floorImage) state.customFloorImage = theme.floorImage;
+          if (theme.backdropImage) state.customBackdropImage = theme.backdropImage;
+          applyCustomImages();
+        });
+
+        fbAuth.onAuthStateChanged(async (user) => {
+          state.currentUser = user;
+          if (user && !user.isAnonymous && user.email) {
+            state.isAdmin = true;
+            state.hasUnlockedPlay = true;
+            accessModal.classList.remove('open');
+            syncHud();
+            return;
+          }
+
+          if (!user) {
+            try {
+              await ensureFirebaseUser();
+            } catch (e) {}
+            return;
+          }
+
+          const accSnap = await fbDb.ref('accounts/' + user.uid).once('value');
+          const acc = accSnap.val();
+          if (acc && acc.usedCode) {
+            state.activeCode = acc.usedCode;
+            state.hasPlayedThisAccount = Boolean(acc.played);
+            state.hasUnlockedPlay = !state.hasPlayedThisAccount;
+            if (acc.prizeValue) {
+              state.balance = Number(acc.prizeValue) || 0;
+            }
+            if (acc.resultLabel) {
+              lastResultVal.textContent = acc.resultLabel;
+            }
+            accessModal.classList.remove('open');
+          }
+          syncHud();
+        });
+      }
+
+      window.addEventListener('resize', handleResize);
+      window.onload = function () {
+        initThreeScene();
+        bindStageInteractions();
+        bindUiControls();
+        initFirebaseSync();
+        syncHud();
+        handleResize();
+        animateLoop(0);
+      };
+    })();
+  </script>
+</body>
+</html>
